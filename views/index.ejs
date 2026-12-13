@@ -53,6 +53,16 @@
   <main class="app-main">
     <div id="map" aria-label="Karte von <%= city.name %>"></div>
 
+    <section class="route-panel" id="route-panel" aria-label="Route" hidden>
+      <div class="route-header">
+        <span aria-hidden="true">🧭</span>
+        <strong class="route-title" id="route-title">Route</strong>
+        <button type="button" class="icon-btn" id="route-close" aria-label="Route ausblenden" title="Route ausblenden">✕</button>
+      </div>
+      <div class="mode-tabs" id="route-modes" role="radiogroup" aria-label="Fortbewegung"></div>
+      <div class="route-info" id="route-info" aria-live="polite"></div>
+    </section>
+
     <aside class="side-panel side-left" id="list-panel" aria-label="Liste der Orte" hidden>
       <div class="panel-header">
         <h2><span aria-hidden="true">📋</span> Orte</h2>
@@ -136,6 +146,7 @@
   <script src="/js/pois.js?v=<%= version %>"></script>
   <script src="/js/categories.js?v=<%= version %>"></script>
   <script src="/js/search.js?v=<%= version %>"></script>
+  <script src="/js/routing.js?v=<%= version %>"></script>
   <script src="/js/list.js?v=<%= version %>"></script>
   <script src="/js/main.js?v=<%= version %>"></script>
 </body>

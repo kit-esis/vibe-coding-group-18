@@ -53,6 +53,23 @@
       return data;
     },
 
+    // 850 -> "850 m", 7300 -> "7,3 km"
+    formatDistance(meters) {
+      if (!Number.isFinite(meters)) return "–";
+      if (meters < 1000) return `${Math.max(10, Math.round(meters / 10) * 10)} m`;
+      return `${(meters / 1000).toFixed(meters < 10000 ? 1 : 0).replace(".", ",")} km`;
+    },
+
+    // 480 -> "8 min", 5520 -> "1 h 32 min"
+    formatDuration(seconds) {
+      if (!Number.isFinite(seconds)) return "–";
+      const minutes = Math.max(1, Math.round(seconds / 60));
+      if (minutes < 60) return `${minutes} min`;
+      const h = Math.floor(minutes / 60);
+      const m = minutes % 60;
+      return m ? `${h} h ${m} min` : `${h} h`;
+    },
+
     formatDate(iso) {
       if (!iso) return "";
       const date = new Date(iso);

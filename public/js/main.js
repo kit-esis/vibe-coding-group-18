@@ -5,6 +5,7 @@
   App.categories.init();
   App.search.init();
   App.list.init();
+  App.routing.init();
 
   async function loadData() {
     try {

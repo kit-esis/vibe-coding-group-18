@@ -1,0 +1,227 @@
+// Aufgabe 5: Routenplanung vom eigenen Standort zu einem Ort (OSRM von OpenStreetMap).
+(function () {
+  const { escapeHtml } = App;
+
+  const MODES = [
+    { id: "foot", label: "Zu Fuß", icon: "🚶", profile: "routed-foot" },
+    { id: "bike", label: "Fahrrad", icon: "🚲", profile: "routed-bike" },
+    { id: "car", label: "Auto", icon: "🚗", profile: "routed-car" },
+  ];
+
+  // ---------- OSRM-Anbindung (wird auch von den Touren genutzt) ----------
+  App.osrm = {
+    MODES,
+
+    mode(id) {
+      return MODES.find((m) => m.id === id) || MODES[0];
+    },
+
+    // points: [{lat, lng}, ...] -> { distance (m), duration (s), latlngs, legs }
+    async route(points, modeId, signal) {
+      const mode = App.osrm.mode(modeId);
+      const coords = points.map((p) => `${p.lng.toFixed(6)},${p.lat.toFixed(6)}`).join(";");
+      const url = `https://routing.openstreetmap.de/${mode.profile}/route/v1/driving/${coords}?overview=full&geometries=geojson&steps=false`;
+
+      const timeout = new AbortController();
+      const timer = setTimeout(() => timeout.abort(), 20000);
+      const onAbort = () => timeout.abort();
+      if (signal) signal.addEventListener("abort", onAbort);
+      try {
+        const response = await fetch(url, { signal: timeout.signal });
+        const data = await response.json().catch(() => null);
+        if (!response.ok || !data || data.code !== "Ok" || !data.routes || !data.routes.length) {
+          const reason = data && data.code === "NoRoute" ? "Es wurde kein Weg gefunden." : "Der Routing-Dienst hat keine Route geliefert.";
+          throw new Error(reason);
+        }
+        const route = data.routes[0];
+        return {
+          distance: route.distance,
+          duration: route.duration,
+          latlngs: route.geometry.coordinates.map(([lng, lat]) => [lat, lng]),
+          legs: (route.legs || []).map((leg) => ({ distance: leg.distance, duration: leg.duration })),
+        };
+      } catch (err) {
+        if (signal && signal.aborted) throw err;
+        if (err.name === "AbortError") throw new Error("Der Routing-Dienst antwortet nicht.");
+        if (err instanceof TypeError) throw new Error("Der Routing-Dienst ist nicht erreichbar.");
+        throw err;
+      } finally {
+        clearTimeout(timer);
+        if (signal) signal.removeEventListener("abort", onAbort);
+      }
+    },
+  };
+
+  // ---------- Standort ----------
+  function geolocationError(err) {
+    if (!err || err.code === undefined) return err;
+    const messages = {
+      1: "Du hast den Zugriff auf deinen Standort nicht erlaubt. Erlaube ihn in den Einstellungen deines Browsers (bzw. unter macOS in den Systemeinstellungen → Datenschutz & Sicherheit → Ortungsdienste) und versuche es erneut.",
+      2: "Dein Standort konnte gerade nicht bestimmt werden. Prüfe, ob die Ortungsdienste deines Geräts eingeschaltet sind.",
+      3: "Die Standortbestimmung hat zu lange gedauert. Bitte versuche es erneut.",
+    };
+    return new Error(messages[err.code] || "Dein Standort konnte nicht bestimmt werden.");
+  }
+
+  function getPosition() {
+    if (!window.isSecureContext) {
+      return Promise.reject(new Error("Der Standort kann nur über eine sichere Verbindung (https://) abgefragt werden."));
+    }
+    if (!navigator.geolocation) {
+      return Promise.reject(new Error("Dein Browser unterstützt keine Standortbestimmung."));
+    }
+    return new Promise((resolve, reject) => {
+      navigator.geolocation.getCurrentPosition(
+        (pos) => resolve({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
+        (err) => reject(geolocationError(err)),
+        { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 }
+      );
+    });
+  }
+
+  // ---------- Route zum Ziel ----------
+  let layer = null;
+  let panel, info;
+  let target = null;
+  let origin = null;
+  let mode = localStorage.getItem("stadtapp.routeMode") || "foot";
+  let controller = null;
+
+  const routing = (App.routing = {
+    init() {
+      panel = document.getElementById("route-panel");
+      info = document.getElementById("route-info");
+
+      document.getElementById("route-modes").innerHTML = MODES.map(
+        (m) => `<button type="button" class="mode-tab" role="radio" data-mode="${m.id}" aria-checked="false">
+          <span aria-hidden="true">${m.icon}</span> ${m.label}</button>`
+      ).join("");
+      document.getElementById("route-modes").addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-mode]");
+        if (!btn || btn.dataset.mode === mode) return;
+        mode = btn.dataset.mode;
+        localStorage.setItem("stadtapp.routeMode", mode);
+        calculate();
+      });
+      document.getElementById("route-close").addEventListener("click", () => routing.clear());
+      info.addEventListener("click", (e) => {
+        if (e.target.closest("[data-route-retry]")) {
+          origin = null;
+          calculate();
+        }
+      });
+
+      App.pois.registerAction({
+        id: "route",
+        label: "🧭 Route hierher",
+        order: 10,
+        className: "btn-primary",
+        handler: (poi) => routing.routeTo({ lat: poi.lat, lng: poi.lng, name: poi.title }),
+      });
+      App.search.registerPlaceAction({
+        id: "route",
+        label: "🧭 Route hierher",
+        order: 10,
+        className: "btn-primary",
+        handler: (place) => routing.routeTo({ lat: place.lat, lng: place.lng, name: place.name }),
+      });
+    },
+
+    routeTo(destination) {
+      App.emit("route:starting");
+      target = destination;
+      App.map.closePopup();
+      document.getElementById("route-title").textContent = `Route zu ${destination.name}`;
+      panel.hidden = false;
+      calculate();
+    },
+
+    clear() {
+      if (controller) controller.abort();
+      if (layer) layer.remove();
+      layer = null;
+      target = null;
+      panel.hidden = true;
+    },
+
+    isActive() {
+      return Boolean(target);
+    },
+  });
+
+  function renderModes() {
+    document.querySelectorAll("#route-modes [data-mode]").forEach((btn) => {
+      const active = btn.dataset.mode === mode;
+      btn.classList.toggle("active", active);
+      btn.setAttribute("aria-checked", String(active));
+    });
+  }
+
+  function showStatus(text) {
+    info.innerHTML = `<div class="route-status"><span class="spinner" aria-hidden="true"></span>${escapeHtml(text)}</div>`;
+  }
+
+  function showError(message) {
+    info.innerHTML = `<div class="route-error">⚠️ ${escapeHtml(message)}</div>
+      <button type="button" class="btn btn-sm" data-route-retry>Erneut versuchen</button>`;
+  }
+
+  async function calculate() {
+    renderModes();
+    if (controller) controller.abort();
+    controller = new AbortController();
+    const { signal } = controller;
+    const destination = target;
+
+    try {
+      if (!origin) {
+        showStatus("Dein Standort wird ermittelt …");
+        origin = await getPosition();
+        // Standort nach 2 Minuten neu abfragen.
+        const used = origin;
+        setTimeout(() => {
+          if (origin === used) origin = null;
+        }, 120000);
+      }
+      if (signal.aborted) return;
+      showStatus("Route wird berechnet …");
+      const route = await App.osrm.route([origin, destination], mode, signal);
+      if (signal.aborted) return;
+      draw(route, origin, destination);
+
+      const far = L.latLng(origin.lat, origin.lng).distanceTo(App.config.city.center) > 50000;
+      info.innerHTML = `
+        <div class="route-stats">
+          <span title="Entfernung">📏 ${App.formatDistance(route.distance)}</span>
+          <span title="Geschätzte Dauer">⏱️ ${App.formatDuration(route.duration)}</span>
+        </div>
+        ${far ? `<p class="route-note">Hinweis: Du bist gerade weit von ${escapeHtml(App.config.city.name)} entfernt.</p>` : ""}`;
+    } catch (err) {
+      if (signal.aborted) return;
+      if (layer) layer.remove();
+      layer = null;
+      showError(err.message);
+    }
+  }
+
+  function draw(route, from, to) {
+    if (layer) layer.remove();
+    layer = L.featureGroup([
+      L.polyline(route.latlngs, { color: "#ffffff", weight: 9, opacity: 0.9, interactive: false }),
+      L.polyline(route.latlngs, { color: "#2563eb", weight: 5, opacity: 0.95, interactive: false }),
+      L.circleMarker([to.lat, to.lng], { radius: 7, color: "#ffffff", weight: 3, fillColor: "#dc2626", fillOpacity: 1, interactive: false }),
+      L.marker([from.lat, from.lng], {
+        icon: L.divIcon({ className: "me-marker", html: '<span class="me-dot"></span>', iconSize: [22, 22], iconAnchor: [11, 11] }),
+        title: "Dein Standort",
+        interactive: false,
+      }),
+    ]).addTo(App.map);
+
+    const isMobile = window.matchMedia("(max-width: 640px)").matches;
+    App.map.fitBounds(layer.getBounds(), {
+      paddingTopLeft: [isMobile ? 30 : 60, 60],
+      paddingBottomRight: [isMobile ? 30 : 60, isMobile ? 220 : 60],
+      maxZoom: 17,
+    });
+  }
+})();

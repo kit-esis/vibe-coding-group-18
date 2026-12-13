@@ -59,7 +59,6 @@
         id: "create-poi",
         label: "＋ Hier POI anlegen",
         order: 60,
-        className: "btn-primary",
         handler: (place) => {
           App.map.closePopup();
           App.pois.startCreate({ lat: place.lat, lng: place.lng, title: place.name, address: place.address });

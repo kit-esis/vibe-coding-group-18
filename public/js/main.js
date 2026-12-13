@@ -3,6 +3,8 @@
   App.initMap();
   App.pois.init();
   App.categories.init();
+  App.search.init();
+  App.list.init();
 
   async function loadData() {
     try {

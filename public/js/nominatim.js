@@ -22,6 +22,27 @@
   App.nominatim = {
     formatAddress,
 
+    // Freitextsuche nach Adressen und Orten innerhalb der Stadt.
+    async search(query, signal) {
+      const [[south, west], [north, east]] = App.config.city.bounds;
+      const data = await request(
+        "/search",
+        { q: query, viewbox: `${west},${north},${east},${south}`, bounded: 1, limit: 6, addressdetails: 1, countrycodes: "de" },
+        signal
+      );
+      return (Array.isArray(data) ? data : []).map((r) => {
+        const address = formatAddress(r.address, "");
+        const name = r.name || (r.display_name || "").split(",")[0] || address;
+        return {
+          id: String(r.place_id),
+          name,
+          address: address && address !== name ? address : (r.display_name || "").split(",").slice(1, 4).join(",").trim(),
+          lat: Number(r.lat),
+          lng: Number(r.lon),
+        };
+      });
+    },
+
     // Koordinaten -> lesbare Adresse (oder "" wenn nichts gefunden wurde).
     async reverse(lat, lng, signal) {
       const data = await request("/reverse", { lat, lon: lng, addressdetails: 1, zoom: 18 }, signal);

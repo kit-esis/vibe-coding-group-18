@@ -142,10 +142,7 @@
           .openOn(map);
       };
       if (fly) {
-        const zoom = Math.max(map.getZoom(), 16);
-        if (map.getCenter().distanceTo(latlng) < 5 && map.getZoom() === zoom) return show();
-        map.once("moveend", show);
-        map.flyTo(latlng, zoom, { duration: 0.7 });
+        App.flyTo(latlng, 16, show);
       } else {
         show();
       }

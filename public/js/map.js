@@ -18,4 +18,22 @@
     App.map = map;
     return map;
   };
+
+  // Fliegt zu einer Position und ruft danach "done" auf. Startet währenddessen
+  // ein neuer Flug, wird der alte Callback verworfen.
+  let flightId = 0;
+  App.flyTo = function (latlng, minZoom, done) {
+    const map = App.map;
+    const target = L.latLng(latlng);
+    const zoom = Math.max(map.getZoom(), minZoom);
+    const id = ++flightId;
+    if (map.getCenter().distanceTo(target) < 2 && map.getZoom() === zoom) {
+      if (done) done();
+      return;
+    }
+    map.once("moveend", () => {
+      if (id === flightId && done) done();
+    });
+    map.flyTo(target, zoom, { duration: 0.7 });
+  };
 })();

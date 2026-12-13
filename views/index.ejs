@@ -44,6 +44,9 @@
       <button type="button" class="btn" id="btn-list" aria-controls="list-panel" aria-expanded="false" title="Alle Orte als Liste anzeigen">
         <span aria-hidden="true">📋</span><span class="btn-label">Liste</span>
       </button>
+      <button type="button" class="btn" id="btn-tours" aria-controls="tour-panel" aria-expanded="false" title="Touren ansehen und erstellen">
+        <span aria-hidden="true">🗺️</span><span class="btn-label">Touren</span>
+      </button>
       <button type="button" class="btn btn-primary" id="btn-new-poi" title="Neuen Ort auf der Karte anlegen">
         <span aria-hidden="true">＋</span><span class="btn-label">Neuer POI</span>
       </button>
@@ -62,6 +65,14 @@
       <div class="mode-tabs" id="route-modes" role="radiogroup" aria-label="Fortbewegung"></div>
       <div class="route-info" id="route-info" aria-live="polite"></div>
     </section>
+
+    <aside class="side-panel side-right" id="tour-panel" aria-label="Touren" hidden>
+      <div class="panel-header">
+        <h2><span aria-hidden="true">🗺️</span> Touren</h2>
+        <button type="button" class="icon-btn" id="tour-close" aria-label="Touren schließen">✕</button>
+      </div>
+      <div class="tour-body" id="tour-body"></div>
+    </aside>
 
     <aside class="side-panel side-left" id="list-panel" aria-label="Liste der Orte" hidden>
       <div class="panel-header">
@@ -147,6 +158,7 @@
   <script src="/js/categories.js?v=<%= version %>"></script>
   <script src="/js/search.js?v=<%= version %>"></script>
   <script src="/js/routing.js?v=<%= version %>"></script>
+  <script src="/js/tours.js?v=<%= version %>"></script>
   <script src="/js/list.js?v=<%= version %>"></script>
   <script src="/js/main.js?v=<%= version %>"></script>
 </body>

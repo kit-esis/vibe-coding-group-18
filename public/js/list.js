@@ -23,6 +23,9 @@
       });
 
       ["pois:changed", "filter:changed", "search:changed"].forEach((evt) => App.on(evt, render));
+      App.on("panel:opening", (name) => {
+        if (name !== "list" && window.matchMedia("(max-width: 640px)").matches) list.toggle(false);
+      });
     },
 
     isOpen() {

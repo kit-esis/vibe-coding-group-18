@@ -5,10 +5,21 @@ const Store = require("./lib/store");
 const createApi = require("./lib/api");
 const { createSeed } = require("./lib/seed");
 const { migrateCategories } = require("./lib/categories");
+const { cleanTourStops } = require("./lib/validate");
+
+// Touren-Liste anlegen und Verweise auf nicht mehr existierende Orte entfernen.
+function migrateTours(data) {
+  if (!Array.isArray(data.tours)) data.tours = [];
+  const exists = (id) => data.pois.some((p) => p.id === id);
+  data.tours.forEach((tour) => {
+    if (!Array.isArray(tour.poiIds)) tour.poiIds = [];
+    cleanTourStops(tour, exists);
+  });
+}
 
 const store = new Store(config.dataDir, {
   seed: createSeed,
-  migrations: [migrateCategories],
+  migrations: [migrateCategories, migrateTours],
 }).load();
 
 const app = express();

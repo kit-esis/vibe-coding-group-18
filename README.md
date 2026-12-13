@@ -1,0 +1,55 @@
+# StadtApp Karlsruhe
+
+Web-App für das WI1-Assignment 2 („Vibe-Coding DSR-Projekt: Meine StadtApp“).
+Bürger:innen entdecken Orte und Touren in Karlsruhe, legen eigene an und lassen
+sich dorthin navigieren.
+
+## Funktionen (Baseline, Aufgaben 1–6)
+
+| Aufgabe | Funktion | Wo im Code |
+| --- | --- | --- |
+| 1 Landkarte | Leaflet-Karte mit OpenStreetMap, zentriert auf Karlsruhe | `public/js/map.js` |
+| 2 Points of Interest | „Neuer POI“ → Stelle auf der Karte wählen → Formular (Titel, Beschreibung, Adresse per Nominatim, Autor:in); Bearbeiten, Löschen mit Sicherheitsabfrage | `public/js/pois.js`, `lib/api.js` |
+| 3 Kategorien & Filter | 10 Kategorien mit Farbe und Icon, Filter-Button in der Navigationsleiste | `lib/categories.js`, `public/js/categories.js` |
+| 4 Liste & Suche | Seitenleiste mit allen Orten; Suche mit Treffern „Meine Orte“ und „Adressen“ (Nominatim) | `public/js/list.js`, `public/js/search.js` |
+| 5 Routenplanung | „Route hierher“ vom eigenen Standort, zu Fuß / Fahrrad / Auto (OSRM) | `public/js/routing.js` |
+| 6 Touren | Touren aus mehreren Orten erstellen, bearbeiten, löschen; Route mit Gesamtentfernung und Dauer | `public/js/tours.js`, `lib/api.js` |
+
+Beim allerersten Start legt der Server 16 Orte und 3 Touren in Karlsruhe als
+Startdaten an (`lib/seed.js`). Sie lassen sich in der App bearbeiten oder löschen.
+
+## Technik
+
+- **Server:** Node.js, Express, EJS (`server.js`, `lib/`)
+- **Browser:** HTML, CSS, JavaScript ohne Build-Schritt (`views/`, `public/`)
+- **Karte:** Leaflet (wird lokal aus `node_modules` ausgeliefert) + OpenStreetMap-Kacheln
+- **Adressen:** OpenStreetMap Nominatim · **Routen:** OSRM auf `routing.openstreetmap.de`
+- **Daten:** `data/db.json`; liegt im Container im Docker-Volume `/app/data` und übersteht Neustarts
+
+### REST-API
+
+| Methode | Pfad | Beschreibung |
+| --- | --- | --- |
+| GET | `/api/categories` | Alle Kategorien |
+| GET / POST | `/api/pois` | Orte lesen / anlegen |
+| PUT / DELETE | `/api/pois/:id` | Ort ändern / löschen (wird auch aus Touren entfernt) |
+| GET / POST | `/api/tours` | Touren lesen / anlegen |
+| PUT / DELETE | `/api/tours/:id` | Tour ändern / löschen |
+
+## Lokal starten
+
+```bash
+npm install
+npm start          # http://localhost:3000
+```
+
+Mit `DATA_DIR=/pfad/zum/ordner npm start` lässt sich ein anderer Datenordner
+verwenden. Zum Zurücksetzen auf die Startdaten einfach `data/db.json` löschen.
+
+Hinweis: Den eigenen Standort für die Routenplanung geben Browser nur über
+`https://` oder `localhost` frei.
+
+## Deployment
+
+Jeder Push auf `main` baut über die GitHub Action (`.github/workflows/deploy.yml`)
+ein Docker-Image und installiert es automatisch auf dem KIT-Server.

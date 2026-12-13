@@ -16,13 +16,74 @@
         <path d="M12 2a7 7 0 0 0-7 7c0 5.25 7 13 7 13s7-7.75 7-13a7 7 0 0 0-7-7Zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5Z"/>
       </svg>
       <span class="brand-name"><%= city.name %></span>
+      <span class="count-badge" id="poi-count" title="Anzahl der Orte">0</span>
     </a>
-    <div class="nav-actions" id="nav-actions"></div>
+    <div class="nav-actions" id="nav-actions">
+      <button type="button" class="btn btn-primary" id="btn-new-poi" title="Neuen Ort auf der Karte anlegen">
+        <span aria-hidden="true">＋</span><span class="btn-label">Neuer POI</span>
+      </button>
+    </div>
   </header>
 
   <main class="app-main">
     <div id="map" aria-label="Karte von <%= city.name %>"></div>
+    <div class="map-hint" id="pick-hint" hidden>
+      <span id="pick-hint-text">Klicke auf die Karte, um die Position des neuen Orts zu wählen.</span>
+      <button type="button" class="link-btn" id="pick-cancel">Abbrechen</button>
+    </div>
   </main>
+
+  <!-- Formular für neue und bestehende POIs -->
+  <dialog class="dialog" id="poi-dialog" aria-labelledby="poi-dialog-title">
+    <form id="poi-form" novalidate>
+      <div class="dialog-header">
+        <h2 id="poi-dialog-title">Neuer Point of Interest</h2>
+        <button type="button" class="icon-btn" data-close aria-label="Schließen">✕</button>
+      </div>
+      <div class="dialog-body">
+        <label class="field">
+          <span class="field-label">Titel <span class="required">*</span></span>
+          <input name="title" maxlength="120" required placeholder="z. B. Schloss Karlsruhe" autocomplete="off">
+        </label>
+        <!--CATEGORY_FIELD-->
+        <label class="field">
+          <span class="field-label">Beschreibung</span>
+          <textarea name="description" rows="5" maxlength="4000" placeholder="Was macht diesen Ort besonders?"></textarea>
+        </label>
+        <div class="field">
+          <label class="field-label" for="poi-address">Adresse</label>
+          <div class="input-group">
+            <input id="poi-address" name="address" maxlength="300" placeholder="Straße Hausnummer, PLZ Ort" autocomplete="off">
+            <button type="button" class="icon-btn" id="poi-address-refresh" title="Adresse aus der Kartenposition neu ermitteln" aria-label="Adresse neu ermitteln">↻</button>
+          </div>
+          <small class="field-hint" id="poi-coords"></small>
+        </div>
+        <label class="field">
+          <span class="field-label">Autor:in</span>
+          <input name="author" maxlength="80" placeholder="Dein Name" autocomplete="name">
+        </label>
+        <p class="form-meta" id="poi-meta"></p>
+        <p class="form-error" id="poi-error" role="alert" hidden></p>
+      </div>
+      <div class="dialog-actions">
+        <button type="button" class="btn" data-close>Abbrechen</button>
+        <button type="submit" class="btn btn-primary" id="poi-submit">Speichern</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Sicherheitsabfrage -->
+  <dialog class="dialog dialog-small" id="confirm-dialog">
+    <form method="dialog">
+      <div class="dialog-body">
+        <p class="confirm-message" id="confirm-message"></p>
+      </div>
+      <div class="dialog-actions">
+        <button class="btn" value="cancel">Abbrechen</button>
+        <button class="btn btn-danger" value="ok" id="confirm-ok">Löschen</button>
+      </div>
+    </form>
+  </dialog>
 
   <div class="toasts" id="toasts" aria-live="polite"></div>
 
@@ -30,6 +91,8 @@
   <script src="/vendor/leaflet/leaflet.js"></script>
   <script src="/js/core.js?v=<%= version %>"></script>
   <script src="/js/map.js?v=<%= version %>"></script>
+  <script src="/js/nominatim.js?v=<%= version %>"></script>
+  <script src="/js/pois.js?v=<%= version %>"></script>
   <script src="/js/main.js?v=<%= version %>"></script>
 </body>
 </html>

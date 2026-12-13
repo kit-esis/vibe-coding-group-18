@@ -1,6 +1,11 @@
 const path = require("path");
 const express = require("express");
 const config = require("./config");
+const Store = require("./lib/store");
+const createApi = require("./lib/api");
+const { createSeed } = require("./lib/seed");
+
+const store = new Store(config.dataDir, { seed: createSeed }).load();
 
 const app = express();
 app.set("view engine", "ejs");
@@ -15,6 +20,8 @@ app.use(
   express.static(path.join(__dirname, "node_modules", "leaflet", "dist"))
 );
 
+app.use("/api", createApi(store));
+
 // JSON sicher in ein <script>-Tag einbetten.
 function safeJson(value) {
   return JSON.stringify(value).replace(/</g, "\\u003c");
@@ -26,6 +33,16 @@ app.get("/", (req, res) => {
     clientConfig: safeJson({ city: config.city }),
     version: process.env.BUILD_VERSION || "dev",
   });
+});
+
+// Fehler (z. B. ungültiges JSON) als verständliche Meldung zurückgeben.
+// eslint-disable-next-line no-unused-vars
+app.use((err, req, res, next) => {
+  const status = err.status || err.statusCode || 500;
+  if (status >= 500) console.error(err);
+  const message = status >= 500 ? "Interner Serverfehler." : "Ungültige Anfrage.";
+  if (req.path.startsWith("/api/")) return res.status(status).json({ error: message });
+  res.status(status).send(message);
 });
 
 app.listen(config.port, "0.0.0.0", () => {

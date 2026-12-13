@@ -53,6 +53,25 @@
       return data;
     },
 
+    formatDate(iso) {
+      if (!iso) return "";
+      const date = new Date(iso);
+      if (Number.isNaN(date.getTime())) return "";
+      return date.toLocaleString("de-DE", { dateStyle: "medium", timeStyle: "short" });
+    },
+
+    // Sicherheitsabfrage als eigenes Fenster. Liefert ein Promise<boolean>.
+    confirm(message, { okLabel = "Löschen" } = {}) {
+      const dialog = document.getElementById("confirm-dialog");
+      document.getElementById("confirm-message").textContent = message;
+      document.getElementById("confirm-ok").textContent = okLabel;
+      dialog.returnValue = "";
+      dialog.showModal();
+      return new Promise((resolve) => {
+        dialog.addEventListener("close", () => resolve(dialog.returnValue === "ok"), { once: true });
+      });
+    },
+
     toast(message, type = "info", timeout = 3500) {
       const container = document.getElementById("toasts");
       if (!container) return;

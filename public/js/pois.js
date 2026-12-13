@@ -328,6 +328,11 @@
         form.elements.title.focus();
         return;
       }
+      const extraError = pois.validateFormExtras && pois.validateFormExtras(body);
+      if (extraError) {
+        showError(extraError);
+        return;
+      }
 
       submit.disabled = true;
       try {

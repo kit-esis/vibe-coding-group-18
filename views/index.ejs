@@ -19,6 +19,21 @@
       <span class="count-badge" id="poi-count" title="Anzahl der Orte">0</span>
     </a>
     <div class="nav-actions" id="nav-actions">
+      <div class="dropdown" id="filter-dropdown">
+        <button type="button" class="btn" id="btn-filter" aria-haspopup="true" aria-expanded="false" title="Kategorien ein- und ausblenden">
+          <span aria-hidden="true">🏷️</span><span class="btn-label">Filter</span><span class="filter-dot" id="filter-dot" hidden></span>
+        </button>
+        <div class="dropdown-panel filter-panel" id="filter-panel" hidden>
+          <div class="dropdown-header">
+            <strong>Kategorien</strong>
+            <span class="dropdown-links">
+              <button type="button" class="text-btn" id="filter-all">Alle</button> ·
+              <button type="button" class="text-btn" id="filter-none">Keine</button>
+            </span>
+          </div>
+          <ul class="filter-list" id="filter-list"></ul>
+        </div>
+      </div>
       <button type="button" class="btn btn-primary" id="btn-new-poi" title="Neuen Ort auf der Karte anlegen">
         <span aria-hidden="true">＋</span><span class="btn-label">Neuer POI</span>
       </button>
@@ -45,7 +60,10 @@
           <span class="field-label">Titel <span class="required">*</span></span>
           <input name="title" maxlength="120" required placeholder="z. B. Schloss Karlsruhe" autocomplete="off">
         </label>
-        <!--CATEGORY_FIELD-->
+        <label class="field">
+          <span class="field-label">Kategorie <span class="required">*</span></span>
+          <select name="category" id="poi-category" required></select>
+        </label>
         <label class="field">
           <span class="field-label">Beschreibung</span>
           <textarea name="description" rows="5" maxlength="4000" placeholder="Was macht diesen Ort besonders?"></textarea>
@@ -93,6 +111,7 @@
   <script src="/js/map.js?v=<%= version %>"></script>
   <script src="/js/nominatim.js?v=<%= version %>"></script>
   <script src="/js/pois.js?v=<%= version %>"></script>
+  <script src="/js/categories.js?v=<%= version %>"></script>
   <script src="/js/main.js?v=<%= version %>"></script>
 </body>
 </html>

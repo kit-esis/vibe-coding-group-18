@@ -4,8 +4,12 @@ const config = require("./config");
 const Store = require("./lib/store");
 const createApi = require("./lib/api");
 const { createSeed } = require("./lib/seed");
+const { migrateCategories } = require("./lib/categories");
 
-const store = new Store(config.dataDir, { seed: createSeed }).load();
+const store = new Store(config.dataDir, {
+  seed: createSeed,
+  migrations: [migrateCategories],
+}).load();
 
 const app = express();
 app.set("view engine", "ejs");

@@ -1,0 +1,676 @@
+WI 1 · ASSIGNMENT 2
+
+
+
+Vibe-Coding DSR-Projekt:
+Meine StadtApp
+
+Ein Mini-DSR-Projekt: Sie entwickeln eine StadtApp, die
+Bürger:innen ihrer Stadt näherbringt, und evaluieren sie mit
+echten Nutzer:innen. Gebaut, ohne selbst eine Zeile Code zu
+schreiben.
+
+
+
+
+Prof. Dr. Philipp Staudt & Fabian Steinert
+Information Systems II
+Fallbeispiel: Ein Auftrag aus dem Rathaus
+
+
+    Die Bürgermeisterin sagt:                               Das Problem
+                                                            Bürger:innen fühlen sich ihrer Stadt zu wenig verbunden.
+    „Viele Menschen leben bei uns, fühlen sich der Stadt    Besondere Orte, ihre Geschichten und die Menschen dahinter
+    aber kaum verbunden.“                                   bleiben oft unentdeckt.
+    „Unsere besonderen Orte und ihre Geschichten
+    kennen nur wenige.“
+    „Ich wünsche mir eine App, mit der die Menschen
+    ihre Stadt neu entdecken und sich wieder als Teil von
+    ihr fühlen.“                                            Ihr Auftrag: eine StadtApp
+                                                            Bürger:innen entdecken mit der StadtApp Orte und Touren,
+                                                            legen eigene an und teilen sie. Ob das wirkt, untersuchen Sie in
+                                                            einem gestaltungsorientierten Forschungsprojekt.
+
+
+
+
+2      WS 2026/27    WI 1, Assignment 2 · Meine StadtApp
+Ihr erstes gestaltungsorientiertes Forschungsprojekt
+
+    Design Science Research (DSR): Ein reales Problem lösen, indem man ein Artefakt gestaltet, baut und evaluiert (Hevner et al., 2004).
+
+
+
+
+Sie führen ein Mini-DSR-Projekt in vier Phasen durch. Ihr Artefakt ist die StadtApp, die Sie per Vibe-Coding erstellen:
+
+
+
+                                  1                                        2                                    3                               4
+
+    Baseline bauen                            Anforderungen erheben                Weiterentwickeln                  Evaluieren
+    Eine funktionsfähige StadtApp als         Fragen, was zu mehr                  Design-Features ableiten und in   Mit dem Technology Acceptance
+    Baseline.                                 Verbundenheit beitragen könnte.      die StadtApp einbauen.            Model evaluieren.
+
+
+
+
+                                                                                DSR-Zyklus mehrfach durchlaufbar
+
+
+
+
+3       WS 2026/27       WI 1, Assignment 2 · Meine StadtApp
+Phase 1: Ihre Baseline-StadtApp
+Zuerst bauen Sie eine voll funktionsfähige Webseite. Das ist die Baseline Ihrer StadtApp:
+
+
+                                     1                                          2                                   3                                 4
+
+    Landkarte                                     Points of Interest                 Kategorien & Filter                Liste & Suche
+    Karte von Ihrer Stadt.                        Eigene Orte direkt auf der Karte   Orte gezielt ein- oder             Orte und Adressen schnell
+                                                  anlegen.                           ausblenden.                        finden.
+
+
+
+
+                                     5                                          6                                   7                                 8
+
+    Routenplanung                                 Touren                             KI-Reiseführer:in (optional)       KI-Sprachausgabe (optional)
+    Der Weg dorthin, zu Fuß, mit                  Mehrere Orte zu einer Tour         Eine KI erzählt Geschichten zu     Eine KI-Stimme liest die
+    Rad oder Auto.                                verbinden.                         den Orten.                         Geschichten vor.
+
+
+
+
+4        WS 2026/27          WI 1, Assignment 2 · Meine StadtApp
+Was passiert, wenn man eine Webseite aufruft
+
+    Das Endgerät                                2    Anfrage                                           Die Webseite
+    der „Client“                                                                                       der „Server“
+
+
+                                                      z. B. https://www.meine-stadtapp.de
+                                                                                                            Logik
+                                                                                              3
+                                                                                                            Was wird gewünscht? z. B. „die
+                                                                                 Internet                   Karte“
+    PC, Laptop oder Handy, mit einem
+    Browser wie Chrome oder Safari                                                                          Datenbank (optional)
+                                                6    Antwort                                  4
+                                                                                                            Gespeicherte Daten holen, z. B.
+                                                                                                            Orte
+     1    Adresse eingeben
+                                                                                                            Antwort bauen
+          Seite mit Funktionalität                             fertige Webseite mit Karte     5
+     7                                                                                                      Fertige Webseite zusammensetzen
+          wird angezeigt
+
+
+
+
+           Sie lassen die Server-Anwendung bauen und alle Besuchenden brauchen nur ein webfähiges Gerät und die Adresse.
+
+
+
+5        WS 2026/27     WI 1, Assignment 2 · Meine StadtApp
+Welche Web-Technologien wir nutzen
+            Das müssen Sie nicht im Detail verstehen! Diese Namen tauchen aber im Quelltext und in den Antworten der KI auf, wundern Sie sich also
+            nicht. In der Praxis sind auch viele andere Technologien möglich.
+
+
+
+             Im Browser                                                                                  Auf unserem Server
+             Client                                                                                      Server
+
+    SPRACHEN                                                                                      SPRACHE
+                                                                  https://www.meine-stadtapp.de
+         HTML                  CSS               JavaScript                                         JavaScript      Dieselbe Sprache wie im Browser, nur hier
+     Inhalt & Struktur       Aussehen              Verhalten                                         Verhalten      auf dem Server.
+                                                                            Anfrage
+    BAUSTEINE                                                                                     BAUSTEINE
+
+            OpenStreetMap                                                                               Node.js
+            Liefert die Kartenbilder, frei und kostenlos                                                Der Motor, der unser Programm ausführt
+
+            Leaflet                                                                                     Express
+            Macht die Karte verschieb- und zoombar                          Antwort                     Nimmt Anfragen an und entscheidet, was passiert
+
+                                                                                                        EJS
+                                                                                                        Vorlagen, aus denen Webseiten entstehen
+
+                                                                                                        JSON-Datei
+                                                                                                        Speichert die Daten, z. B. Ihre Orte
+
+
+
+6        WS 2026/27         WI 1, Assignment 2 · Meine StadtApp
+Der Quelltext in Ihrem GitHub-Repository
+
+          Auch das müssen Sie nicht im Detail verstehen!
+
+
+Ein GitHub-Repository ist ein Ort bei der Plattform GitHub, der Ihren Quelltext verwaltet. Sie werden zu Beginn von uns ein Repo sitory
+erhalten, das bereits die folgenden Elemente beinhaltet:
+
+
+
+
+    Starter-Projekt                                     Docker-Dateien                           GitHub Action
+    Ein minimales Projekt mit den                       Machen aus dem Quelltext einen           Installiert die App bei jeder Änderung
+    genannten Technologien. Es zeigt                    fertigen Bauplan mit allem, was zur      automatisch auf unseren Server.          Ihre Webseite
+    beim Aufruf nur „Hallo Welt“.                       Installation auf dem Server nötig ist.
+
+
+
+
+    Jede Änderung am Quelltext führt schließlich dazu, dass sich die aufrufbare Webseite auch entsprechend ändert.
+
+
+
+7       WS 2026/27      WI 1, Assignment 2 · Meine StadtApp
+Vibe-Coding mit ChatGPT
+
+                                                                      WOFÜR SIE CHATGPT AUSSERDEM NUTZEN KÖNNEN
+
+
+
+                                                                                Wunsch beschreiben
+                                                                                „Ich möchte ein Fenster innerhalb dieser Seite und keine neue Seite.“
+    Was ist Vibe-Coding?
+    Sie beschreiben in natürlicher Sprache, was Sie
+    wollen und die KI, bzw. das Sprachmodell (LLM),
+                                                                                Erklären lassen
+    schreibt den Quelltext.
+                                                                                „Was macht diese Technologie?“ oder „Erklär mir diesen Abschnitt im
+    Genau genommen lassen Sie die Anwendung also                                Code.“
+    bauen.
+
+                                                                                Fehler weitergeben
+    Es gibt viele Werkzeuge dafür. Wir verwenden hier allerdings
+    ChatGPT in der kostenlosen Version. Bei anderen Lösungen (z. B.             Fehlermeldung einfach kopieren und in den Chat einfügen.
+    Claude) braucht man häufig ein zahlungspflichtiges Abo.
+
+
+
+
+8       WS 2026/27       WI 1, Assignment 2 · Meine StadtApp
+Tipps zum Vibe-Coding und wenn etwas schiefgeht
+
+              Jede Antwort ist anders                                     Fehler gehören dazu                              Fehler mit ChatGPT lösen
+
+    Derselbe Prompt liefert jedes Mal etwas                    Die Karte fehlt oder ein Button reagiert nicht?   Beschreiben Sie das Problem im Chat: Was
+    anderen Code. Ihre App sieht deshalb anders                Das kann passieren. ChatGPT meldet auch           habe ich gemacht? Was sehe ich?
+    aus als die Screenshots oder die App der                   mal „Fehler behoben“, obwohl es nicht stimmt.     Fehlermeldungen einfach kopieren, einfügen
+    Nachbargruppe.                                             Testen Sie daher immer selbst.                    und um Lösungen bitten.
+
+
+
+
+              Schritt für Schritt                                         Ein Chat für den Code                            Zurück zu einer alten Version
+
+    Aufgaben nacheinander bearbeiten und nach                  Bauen Sie Ihre StadtApp in einem festen Chat-     Jede Änderung ist in GitHub gespeichert. Bei
+    jedem Schritt testen, ob alle Anforderungen wie            Fenster. Allgemeine Fragen stellen Sie besser     größeren Problemen einfach ChatGPT fragen:
+    gewünscht erfüllt sind.                                    in einem neuen Chat.                              „Setze den Code auf den Stand vor meiner
+                                                                                                                 letzten Änderung zurück.“
+
+
+
+
+           Klappt es nach mehreren Versuchen immer noch nicht? Melden Sie sich gern: fabian.steinert@kit.edu
+
+
+
+9       WS 2026/27       WI 1, Assignment 2 · Meine StadtApp
+So entsteht Ihre StadtApp per Vibe-Coding
+
+                  1                                                      2                                          3
+
+
+
+
+            Anweisung schreiben                                     Ca. 1 Minute warten                         Ansehen & testen
+      Sie beschreiben ChatGPT in normaler                   ChatGPT ändert den Code. Danach wird die    Ihre StadtApp ist online erreichbar. Sie
+        Sprache, was gebaut werden soll.                     App automatisch auf unseren KIT-Servern   können den Link auch mit anderen teilen.
+                                                                            installiert.
+
+
+                                                              Nächste Anforderung, gleicher Ablauf
+
+
+
+
+      Sie schreiben keinen Code selbst. Ihre Werkzeuge sind Sprache, Ausprobieren und Nachfragen.
+
+
+
+10   WS 2026/27       WI 1, Assignment 2 · Meine StadtApp
+Vorbereitung
+
+      3er-Gruppen finden                                                                                              bis Fr, 11.12.
+
+
+
+      Accounts anlegen: GitHub (github.com) und ChatGPT (chatgpt.com)                                                 bis Fr, 11.12.
+
+
+
+      E-Mail schreiben: Eine Person pro Gruppe schickt die GitHub-Namen aller Mitglieder an fabian.steinert@kit.edu   bis Fr, 11.12.
+
+
+
+      Antwort abwarten: Sie erhalten als Antwort eine Einladung zu Ihrem GitHub-Repository und die URL Ihrer
+      Webseite
+
+
+      GitHub verbinden: Gemeinsam im Tutorium die GitHub-Integration in ChatGPT aktivieren und kit-esis auswählen
+                                                                                                                      Tutorium, 14./15.12
+      (Anleitung auf der nächsten Seite)
+
+
+      Verbindung testen: Im Tutorium prüfen, ob ChatGPT, GitHub und Ihre Webseite funktionieren (Anleitung auf der
+                                                                                                                      Tutorium, 14./15.12
+      übernächsten Seite)
+
+
+
+
+11   WS 2026/27    WI 1, Assignment 2 · Meine StadtApp
+ChatGPT mit GitHub verbinden
+           Neuen Chat öffnen, auf „+“ klicken und              Auf „Install plugin“ bzw. „Connect            Falls verlangt: Zwei-Faktor-Anmeldung
+       1                                                   2                                             3
+           GitHub auswählen.                                   GitHub“ klicken.                              (MFA) aktivieren.
+
+
+
+
+           Auf „Continue to GitHub“ klicken und bei                                                          Ggf. „Configure Repositories on GitHub“
+       4                                                   5   Den Zugriff mit „Authorize“ bestätigen.   6
+           GitHub anmelden.                                                                                  wählen und dann kit-esis auswählen.
+
+
+
+
+12   WS 2026/27      WI 1, Assignment 2 · Meine StadtApp
+Testen: Funktioniert alles?
+      1. CHATGPT & GITHUB: TEST-PROMPT ZUM KOPIEREN
+
+
+     Was macht der Code im Repository [Ihr Repository-Name]? Du solltest
+     darauf über das GitHub-Plugin Zugriff haben.
+
+
+      SO SOLLTE DIE ANTWORT AUSSEHEN
+
+
+         ChatGPT sieht Ihr Repository und erklärt kurz den bisherigen Code.
+
+         Es sagt, dass es bisher nur ein kleines Grundgerüst ist und noch keine
+         richtige StadtApp.
+
+
+      2. WEBSEITE AUFRUFEN
+
+
+         Öffnen Sie die URL Ihrer Webseite in einem Browser Ihrer Wahl. Sie
+         sehen die Startseite des Starter-Projekts mit „Hallo Welt“ (siehe rechts).   So sieht Ihre Webseite vor Aufgabe 1 aus.
+
+
+
+
+Beides klappt? Dann sind Sie startklar für Aufgabe 1. Wenn nicht, melden Sie sich bei Ihrem Tutor oder bei fabian.steinert@ki t.edu.
+
+
+
+
+13        WS 2026/27        WI 1, Assignment 2 · Meine StadtApp
+Aufgabe 1: Landkarte
+      PROMPT ZUM KOPIEREN
+
+
+     Ich möchte aus diesem bestehenden Projekt eine StadtApp für [Wunschstadt] entwickeln. Passe den
+     vorhandenen Code entsprechend an.
+
+     - Oben eine schlanke Navigationsleiste mit einem einfachen Logo (Emoji oder kleines SVG) und dem
+       Namen der Stadt.
+     - Darunter füllt eine interaktive Karte den restlichen Bildschirm.
+     - Die Karte basiert auf Leaflet mit OpenStreetMap-Kacheln, ist beim Laden auf die Stadt zentriert und lässt
+       sich verschieben und zoomen.
+
+     Halte das Design schlicht und modern. Die App soll auch auf dem Smartphone gut nutzbar sein.
+
+
+
+           Einmalig: Bestätigen Sie, dass ChatGPT das Repository ändern darf.
+           Kurz warten: Die GitHub Action installiert die Webseite. Nach ca. 1 Minute ist die neue Version unter Ihrer
+           URL zu sehen. Den Stand können Sie jederzeit unter [Ihre Repository-URL]/actions verfolgen.
+
+
+
+
+      PRÜFEN SIE DANACH, OB ALLES WIE ERWARTET FUNKTIONIERT
+
+
+
+14        WS 2026/27          WI 1, Assignment 2 · Meine StadtApp
+Aufgabe 2: Points of Interest
+      PROMPT ZUM KOPIEREN
+
+
+     Nutzer sollen eigene interessante Orte (POIs) auf der Karte anlegen können.
+
+     - In der Navigationsleiste gibt es einen Button „Neuer POI“. Nach einem Klick darauf wählt man eine Stelle
+       auf der Karte aus, und es öffnet sich ein Formular.
+     - Ein POI hat Titel, Beschreibung, Adresse und Autor:in. Die Adresse wird über OpenStreetMap
+       (Nominatim) mit der Adresse der angeklickten Stelle vorausgefüllt, kann aber geändert werden.
+     - Alle POIs erscheinen als Standort-Marker auf der Karte. Ein Klick auf einen Marker zeigt die Infos und
+       bietet die Möglichkeit, den POI zu bearbeiten oder zu löschen. Vor dem Löschen erscheint eine kurze
+       Sicherheitsabfrage.
+
+     Speichere die POIs (und alle künftigen Daten der App) in einer JSON-Datei auf dem Server. Die Datei soll
+     in einem Docker-Volume liegen, damit sie Neustarts übersteht. Bestehende Funktionen sollen weiter
+     funktionieren.
+
+
+
+
+      PRÜFEN SIE DANACH, OB ALLES WIE ERWARTET FUNKTIONIERT
+
+
+
+15        WS 2026/27        WI 1, Assignment 2 · Meine StadtApp
+Aufgabe 3: Kategorien und Filter
+      PROMPT ZUM KOPIEREN
+
+
+     Jeder POI soll einer Kategorie zugeordnet werden.
+
+     - Eine Kategorie hat einen Namen, eine Farbe und ein Icon. Lege einige sinnvolle Kategorien für eine
+       Stadt an (z. B. Sehenswürdigkeit, Park, Restaurant, Café, Kultur, Bildung).
+     - Beim Erstellen und Bearbeiten eines POI wählt man die Kategorie aus einer Liste aus. Bereits
+       vorhandene POIs ohne Kategorie bekommen eine passende Standardkategorie.
+     - Die Marker auf der Karte zeigen Farbe und Icon ihrer Kategorie.
+     - In der Navigationsleiste gibt es einen Button „Filter“, mit dem man einzelne Kategorien auf der Karte ein-
+       und ausblenden kann.
+
+     Bestehende Funktionen sollen weiter funktionieren.
+
+
+
+
+      PRÜFEN SIE DANACH, OB ALLES WIE ERWARTET FUNKTIONIERT
+
+
+
+16         WS 2026/27       WI 1, Assignment 2 · Meine StadtApp
+Aufgabe 4: Auflisten und Suchen
+      PROMPT ZUM KOPIEREN
+
+
+     Ergänze eine Liste und eine Suche für Orte.
+
+     - Liste: Alle POIs lassen sich in einer übersichtlichen Liste anzeigen (z. B. als ein- und ausklappbare
+       Seitenleiste), mit Titel, Kategorie und Adresse. Ein Klick auf einen Eintrag springt zum Ort auf der Karte
+       und öffnet dessen Infos.
+     - Suche: Ein Suchfeld in der Navigationsleiste findet passende POIs und zusätzlich Adressen und Orte in
+       der Stadt, die keine POIs sind (über OpenStreetMap/Nominatim). Die Ergebnisse werden getrennt
+       angezeigt („Meine Orte“ / „Adressen“).
+     - Wählt man ein Suchergebnis aus, springt die Karte dorthin.
+
+     Bestehende Funktionen sollen weiter funktionieren.
+
+
+
+
+      PRÜFEN SIE DANACH, OB ALLES WIE ERWARTET FUNKTIONIERT
+
+
+
+17         WS 2026/27       WI 1, Assignment 2 · Meine StadtApp
+Aufgabe 5: Routenplanung
+      PROMPT ZUM KOPIEREN
+
+
+     Ergänze eine Routenplanung.
+
+     - Bei jedem POI und bei jedem Adress-Suchergebnis gibt es einen Button „Route hierher“. Startpunkt ist
+       immer der eigene Standort; der Browser fragt dafür bei Bedarf um Erlaubnis. Wird die Erlaubnis
+       verweigert, erscheint ein verständlicher Hinweis.
+     - Man kann zwischen „Zu Fuß“, „Fahrrad“ und „Auto“ wählen.
+     - Die Route wird auf der Karte eingezeichnet, zusammen mit Entfernung und geschätzter Dauer. Die
+       Route lässt sich wieder ausblenden.
+
+     Nutze für Weg, Entfernung und Dauer das Routing von OpenStreetMap (OSRM,
+     routing.openstreetmap.de). Bestehende Funktionen sollen weiter funktionieren.
+
+
+
+           Standort freigeben: Ihr Browser braucht die Berechtigung für den Standortzugriff. Unter macOS z. B.:
+           Systemeinstellungen → Datenschutz & Sicherheit → Ortungsdienste → Safari bzw. Browser aktivieren.
+
+
+
+
+      PRÜFEN SIE DANACH, OB ALLES WIE ERWARTET FUNKTIONIERT
+
+
+
+18        WS 2026/27         WI 1, Assignment 2 · Meine StadtApp
+Aufgabe 6: Touren
+      PROMPT ZUM KOPIEREN
+
+
+     Ergänze Touren. Eine Tour ist eine Abfolge von mindestens zwei POIs.
+
+     - Ein neuer Button „Touren“ in der Navigationsleiste öffnet ein Fenster mit allen Touren und der
+       Möglichkeit, eine neue Tour zu erstellen.
+     - Beim Erstellen vergibt man einen Namen und eine empfohlene Fortbewegungsart (zu Fuß, Fahrrad,
+       Auto) und wählt die POIs per Klick auf der Karte aus. Die Reihenfolge lässt sich ändern.
+     - Wählt man eine Tour aus, erscheint sie auf der Karte: nummerierte POIs in der richtigen Reihenfolge, die
+       Routen dazwischen sowie Gesamtentfernung und geschätzte Dauer.
+     - Touren lassen sich nachträglich bearbeiten und löschen. Wird ein POI gelöscht, verschwindet er auch
+       aus den Touren.
+
+     Nutze für die Routen dasselbe OSRM-Routing wie bei der Routenplanung und speichere die Touren wie
+     die POIs in der JSON-Datei. Bestehende Funktionen sollen weiter funktionieren.
+
+
+
+
+      PRÜFEN SIE DANACH, OB ALLES WIE ERWARTET FUNKTIONIERT
+
+
+
+19        WS 2026/27        WI 1, Assignment 2 · Meine StadtApp
+Aufgabe 7: KI-Reiseführer:in (optional)
+      PROMPT ZUM KOPIEREN
+
+
+     Ergänze eine KI-Reiseführer:in.
+
+     - Im Infofenster jedes POI gibt es einen Button „Geschichte erzählen“.
+     - Ein Klick öffnet unten rechts ein eigenes Fenster, in dem eine kurze, unterhaltsame Geschichte über
+       diesen Ort erscheint. Die Geschichte wird live Wort für Wort angezeigt (Streaming). Das Fenster lässt
+       sich schließen.
+     - Grundlage für die Geschichte sind Titel, Beschreibung, Kategorie und Adresse des POI sowie die Stadt.
+
+     Nutze als KI-URL https://ki-toolbox.scc.kit.edu/api und als Modell kit.glm-5.3. Der API-Key läuft nur über
+     den Server und soll als GitHub Secret KI_API_KEY gesetzt werden können. Fehlt der Key oder schlägt die
+     Anfrage fehl, erscheint ein verständlicher Hinweis. Bestehende Funktionen sollen weiter funktionieren.
+
+
+
+
+           Vorher einmalig den API-Key als GitHub Secret hinterlegen:
+           1. In der KIT-KI-Toolbox anmelden (https://ki-toolbox.scc.kit.edu) und die Pflicht-Schulung abschließen.
+           2. Unten links auf Profil → Settings → Account → API-Key erstellen. Den Key niemals in den Chat kopieren!
+           3. In Ihrem GitHub-Repository: Auf Settings → Secrets and variables → Actions → New repository secret.
+           Name: KI_API_KEY, Value: Ihr API-Key aus der KIT-Toolbox.
+           4. Bei der nächsten Änderung des Codes kennt der Server Ihren API-Key.
+
+
+      PRÜFEN SIE DANACH, OB ALLES WIE ERWARTET FUNKTIONIERT
+
+
+
+20        WS 2026/27          WI 1, Assignment 2 · Meine StadtApp
+Aufgabe 8: KI-Sprachausgabe (optional)
+      PROMPT ZUM KOPIEREN
+
+
+     Die KI-Geschichte soll von einer KI-Stimme vorgelesen werden.
+
+     - Im Geschichten-Fenster gibt es einen Button zum Vorlesen sowie zum Pausieren bzw. Stoppen.
+     - Die Sprachausgabe wird auf dem Server erzeugt und im Browser abgespielt.
+
+     Nutze dafür das Paket sherpa-onnx-node mit der deutschen Standardstimme „Thorsten“ (Piper-Modell).
+     Die Modelldateien sollen nicht ins Repository, sondern beim Bauen des Docker-Images heruntergeladen
+     werden. Die Sprachdateien sollen nicht dauerhaft auf dem Server gespeichert werden. Bestehende
+     Funktionen sollen weiter funktionieren.
+
+
+
+           Etwas mehr Geduld: Da das Stimmmodell „Thorsten“ heruntergeladen werden muss, dauert das
+           Installieren der Webseite ab jetzt etwas länger.
+
+
+
+
+      PRÜFEN SIE DANACH, OB ALLES WIE ERWARTET FUNKTIONIERT
+
+
+
+21        WS 2026/27        WI 1, Assignment 2 · Meine StadtApp
+Aufgabe 9: Weitere Ideen (optional)
+
+
+
+
+     Stadtgrenzen                                Design-Details                    Offene Daten                     Anmeldung
+     POIs dürfen nur innerhalb der               Ein schwebender Marker bei der    Bestehende offene Geodaten der   Nur registrierte Personen können
+     Stadt erstellt werden.                      Auswahl der Position eines POI.   Stadt integrieren.               POIs und Routen anlegen.
+
+
+
+
+22   WS 2026/27        WI 1, Assignment 2 · Meine StadtApp
+Phase 2, Aufgabe 10: Anforderungen erheben
+
+
+
+
+                     Was stärkt denn die Verbundenheit mit der Stadt?
+                 Befragen Sie drei Personen, z. B. Freund:innen oder Familienmitglieder, was aus ihrer Sicht dazu
+              beitragen könnte, dass sie sich ihrer eigenen Stadt stärker verbunden fühlen. Notieren Sie die Antworten
+                           als wörtliche Zitate, und leiten Sie daraus Anforderungen an Ihre StadtApp ab.
+
+
+
+
+23   WS 2026/27   WI 1, Assignment 2 · Meine StadtApp
+Phase 3, Aufgabe 11: Artefakt weiterentwickeln
+
+
+                   1                                                       2                                             3
+
+
+
+
+          Anforderungen auswählen                                  Design-Features ableiten                         Umsetzen & testen
+     Wählen Sie zwei Anforderungen aus: eine,                Übersetzen Sie die Anforderungen in jeweils     Bauen Sie beide Design-Features wie
+     die die StadtApp nützlicher macht, und eine,              ein konkretes Design-Feature für Ihre       gelernt per Vibe-Coding ein und testen Sie
+           die sie leichter bedienbar macht.                                 StadtApp.                                   alles gründlich.
+
+
+
+
+        Vor der Evaluation: Mindestens 10 Orte und 3 Touren anlegen, damit Ihre Testpersonen etwas entdecken können.
+
+
+
+24    WS 2026/27       WI 1, Assignment 2 · Meine StadtApp
+Phase 4: Evaluation mit dem TAM
+Das Technology Acceptance Model (TAM) erklärt, warum Menschen eine neue Technologie annehmen oder ablehnen:
+
+
+
+                                      Wahrgenommene Nützlichkeit
+
+
+        Externe                                                                                 Einstellung zur
+                                                                                                                                     Nutzungsabsicht      Tatsächliche Nutzung
+       Variablen                                                                                   Nutzung
+
+                                             Wahrgenommene
+                                           Nutzungsfreundlichkeit
+
+
+
+
+     Wahrgenommene Nützlichkeit                                                                             Wahrgenommene Nutzungsfreundlichkeit
+     Wie sehr eine Person glaubt, dass ihr die StadtApp hilft,                                              Wie sehr eine Person glaubt, dass sich die StadtApp
+     sich mit der Stadt verbunden zu fühlen.                                                                ohne Mühe nutzen lässt.
+
+Davis, F. D. (1989). Perceived usefulness, perceived ease of use, and user acceptance of information technology. MIS Quarterl y, 13(3), 319–340.
+
+
+
+
+25       WS 2026/27           WI 1, Assignment 2 · Meine StadtApp
+Aufgabe 12: Durchführung der Evaluation
+
+                 1. Testpersonen einladen                                             2. Ausprobieren lassen                                               3. Fragebogen als Interview
+
+     Laden Sie dieselben drei Personen wie in                            Jede Person probiert die StadtApp in Ruhe                            Lesen Sie jede Aussage des Fragebogens vor.
+     Aufgabe 10 einzeln ein.                                             aus: Orte und Touren entdecken und selbst                            Die Person bewertet sie auf einer Skala von 1
+                                                                         einen Ort oder eine Tour anlegen.                                    bis 7. Fragen Sie auch direkt nach: Warum
+                                                                                                                                              genau dieser Wert? Was an der StadtApp war
+                                                                                                                                              dafür ausschlaggebend?
+
+
+
+     DER FRAGEBOGEN · SKALA VON 1 (STIMME ÜBERHAUPT NICHT ZU) BIS 7 (STIMME VOLL UND GANZ ZU)
+
+       Wahrgenommene Nützlichkeit                                                                         Wahrgenommene Nutzungsfreundlichkeit
+       • „Die StadtApp hilft mir, mich meiner Stadt verbunden zu fühlen.“                                 • „Meine Interaktion mit der StadtApp ist klar und verständlich.“
+       • „Mit der StadtApp fühle ich mich meiner Stadt stärker verbunden.“                                • „Die Nutzung der StadtApp erfordert keine große geistige Anstrengung.“
+       • „Mit der StadtApp entdecke ich, was mich mit meiner Stadt verbindet.“                            • „Es fällt mir leicht, mit der StadtApp Orte und Touren zu entdecken und
+       • „Ich finde die StadtApp nützlich, um mich meiner Stadt verbunden zu                                anzulegen.“
+         fühlen.“                                                                                         • „Ich finde die StadtApp leicht zu bedienen.“
+
+     Venkatesh, V. & Davis, F. D. (2000). A theoretical extension of the technology acceptance model: Four longitudinal field studies. Management Science, 46(2), 186–204; Items adaptiert und
+     übersetzt.
+
+
+
+
+26        WS 2026/27           WI 1, Assignment 2 · Meine StadtApp
+Was am Ende vorliegen muss
+
+      Baseline: Die Aufgaben 1 bis 6 sind in Ihrer StadtApp mindestens umgesetzt.
+
+
+
+      Anforderungen: Sie haben drei Personen befragt und daraus Anforderungen an Ihre StadtApp abgeleitet.
+
+
+      Design-Features: Zwei Design-Features aus Ihren Anforderungen sind eingebaut: eines, das die StadtApp nützlicher macht, und eines, das
+      sie leichter bedienbar macht.
+
+
+      Evaluation: Die drei Personen haben Ihre StadtApp ausprobiert, und Sie haben mit jeder Person einzeln den Fragebogen als Interview
+      durchgeführt.
+
+      Abgabe: Kurze Auswertung auf einer Seite, bis Mi, 13.01.2026, in Ihren Gruppenordner in Ilias:
+      • Ihre Gruppe mit allen Namen
+      • Ihre Anforderungen, jeweils mit einem wörtlichen Zitat aus den Interviews
+      • Ihre zwei Design-Features, jeweils in ein bis zwei Sätzen mit Bezug zur Anforderung
+      • Der durchschnittliche Score je Konstrukt (Mittelwert aller zugehörigen Aussagen über alle Testpersonen)
+      • Ihre Erklärung der Scores: Welche Features und welche Mechanismen haben dazu beigetragen? Stützen Sie sich dabei auf das, was Ihre
+        Testpersonen gesagt haben.
+
+
+
+
+27   WS 2026/27    WI 1, Assignment 2 · Meine StadtApp
+

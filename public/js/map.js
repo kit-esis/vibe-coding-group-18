@@ -30,6 +30,46 @@
   let tileLayer = null;
   let styleId = null;
   let locateMarker = null;
+  let stopWheelZoom = null; // hält das eigene Mausrad-Zoomen an (gesetzt in enableSmoothWheelZoom)
+
+  // Auf hochauflösenden Bildschirmen bleiben die Kacheln auch zwischen zwei Zoomstufen scharf.
+  // Dort darf die Karte auf jeder Zwischenstufe stehen bleiben – wie in Apple Karten.
+  const restsAnywhere = () => (window.devicePixelRatio || 1) >= 1.5;
+
+  // Kacheln schon knapp außerhalb des sichtbaren Bereichs laden (edgeBuffer in Kacheln),
+  // damit beim Verschieben keine leeren Flächen aufblitzen.
+  const BufferedTiles = L.TileLayer.extend({
+    _getTiledPixelBounds(center) {
+      const bounds = L.TileLayer.prototype._getTiledPixelBounds.call(this, center);
+      const pad = this.getTileSize().multiplyBy(this.options.edgeBuffer || 0);
+      return new L.Bounds(bounds.min.subtract(pad), bounds.max.add(pad));
+    },
+  });
+
+  // Fingergeste (Pinch): Leaflet hängt ans Loslassen immer eine 250-ms-Animation, in der die
+  // Karte keine Eingaben annimmt. Liegt der Zoom im erlaubten Bereich, ist sie überflüssig.
+  L.Map.TouchZoom.include({
+    _onTouchEnd() {
+      if (!this._moved || !this._zooming) {
+        this._zooming = false;
+        return;
+      }
+      this._zooming = false;
+      L.Util.cancelAnimFrame(this._animRequest);
+      L.DomEvent.off(document, "touchmove", this._onTouchMove, this);
+      L.DomEvent.off(document, "touchend touchcancel", this._onTouchEnd, this);
+      const map = this._map;
+      const zoom = map._limitZoom(this._zoom);
+      if (zoom === this._zoom) {
+        map._move(this._center, zoom);
+        map._moveEnd(true);
+      } else if (map.options.zoomAnimation) {
+        map._animateZoom(this._center, zoom, true, map.options.zoomSnap); // federt an der Zoomgrenze zurück
+      } else {
+        map._resetView(this._center, zoom);
+      }
+    },
+  });
 
   App.mapStyles = STYLES;
 
@@ -43,22 +83,40 @@
       zoomAnimation: !reduced,
       // Mausrad/Trackpad: eigenes stufenloses Zoomen (siehe unten) statt Leaflets Stufen
       scrollWheelZoom: reduced,
+      // Stufenlos: Nach einer Fingergeste bleibt die Karte dort stehen, wo man loslässt.
+      zoomSnap: reduced ? 1 : 0,
+      zoomDelta: 1,
+      minZoom: Math.max(3, zoom - 6),
       maxZoom: 19,
+      // Verschieben gleitet länger und weicher aus (Leaflets Standard bremst sehr abrupt).
+      inertia: !reduced,
+      inertiaDeceleration: 1800,
+      inertiaMaxSpeed: 750,
+      easeLinearity: 0.3,
+      // Ohne Kontextmenü-Simulation: Ein langsamer Tipp auf einen Marker zählt als Tipp.
+      tapHold: false,
     }).setView(center, zoom);
-    if (!reduced) enableSmoothWheelZoom(map);
+    if (!reduced) stopWheelZoom = enableSmoothWheelZoom(map);
 
     L.control
       .attribution({ position: "bottomleft", prefix: '<a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet</a>' })
       .addTo(map);
 
-    // Leaflet verschiebt die Karte für Infofenster (autoPan) immer animiert.
-    // Bei reduzierter Bewegung wird daraus ein Sprung.
-    if (reduced) {
-      const panBy = map.panBy;
-      map.panBy = function (offset, options) {
-        return panBy.call(this, offset, { ...options, animate: false });
-      };
-    }
+    // Rückt die Karte für ein Infofenster nach (autoPan), gleitet sie etwas länger und weicher
+    // als Leaflets fester 250-ms-Schub. Bei reduzierter Bewegung springt sie.
+    let autoPanning = false;
+    map.on("autopanstart", () => {
+      autoPanning = true;
+    });
+    const panBy = map.panBy;
+    map.panBy = function (offset, options) {
+      let opts = options;
+      if (autoPanning) {
+        opts = { duration: 0.4, easeLinearity: 0.25, ...options };
+        autoPanning = false;
+      }
+      return panBy.call(this, offset, reduced ? { ...opts, animate: false } : opts);
+    };
 
     App.map = map;
 
@@ -66,7 +124,7 @@
     setStyle(STYLES.some((s) => s.id === saved) ? saved : App.config.mapStyle);
 
     const updateLabels = () => map.getContainer().classList.toggle("show-labels", map.getZoom() >= LABEL_ZOOM);
-    map.on("zoomend", updateLabels);
+    map.on("zoom zoomend", updateLabels);
     updateLabels();
 
     // Auf dem Smartphone weicht die Kartensteuerung dem Infofenster aus.
@@ -78,58 +136,111 @@
   };
 
   // Stufenloses Zoomen mit Mausrad und Trackpad.
-  // Leaflet zoomt sonst in ganzen Stufen mit je einer eigenen Animation – mehrere
-  // Scroll-Schritte wirken dadurch abgehackt. Hier folgt der Zoom dem Rad fließend,
-  // die Stelle unter dem Mauszeiger bleibt stehen, und am Ende rastet die Karte weich
-  // auf der nächsten ganzen Stufe ein (dort sind die Kacheln scharf).
+  // Leaflet zoomt sonst in ganzen Stufen mit je einer eigenen Animation. Hier folgt der Zoom
+  // einer gedämpften Feder: Sie beschleunigt und bremst weich, behält ihr Tempo, wenn neue
+  // Eingaben kommen, und die Stelle unter dem Mauszeiger bleibt stehen.
+  // - Mausrad: Jeder Rastschritt ist genau eine Stufe, als eine durchgehende Bewegung.
+  // - Trackpad (Scrollen und Pinch): Der Zoom folgt den Fingern direkt. Auf hochauflösenden
+  //   Bildschirmen bleibt er danach stehen; sonst gleitet er auf die nächste ganze Stufe,
+  //   weil die Kacheln nur dort scharf sind.
   function enableSmoothWheelZoom(map) {
-    const SMOOTHING_MS = 70; // Zeitkonstante: wie schnell der Zoom dem Ziel folgt
+    const FOLLOW = 30; // Federhärte, solange die Finger auf dem Trackpad sind (folgt fast direkt)
+    const GLIDE = 16; // Federhärte für Rad-Schritte und das Ausgleiten (ca. 300 ms)
+    const IDLE_MS = 120; // so lange ohne Eingabe gilt die Geste als beendet
+    const TRACKPAD_PX_PER_LEVEL = 140;
+    const PINCH_LEVEL_PER_PX = 0.0144;
+    const MAX_STEP = 0.5; // größter Zoomsprung durch ein einzelnes Ereignis
+
+    let z = 0; // aktueller Zoom
+    let v = 0; // Tempo in Stufen pro Sekunde
     let goal = 0;
+    let kind = null; // "wheel" | "trackpad" | "pinch", pro Geste einmal bestimmt
     let gestureStart = 0;
     let direction = 0;
-    let wheeling = false;
+    let active = false; // kommen gerade Eingaben?
     let frame = null;
     let lastTime = 0;
     let moved = false;
+    let own = false; // true, während die Schleife selbst "movestart" auslöst
     let anchorPx = null;
     let anchorLatLng = null;
     let idleTimer = null;
 
-    const clamp = (z) => Math.min(map.getMaxZoom(), Math.max(map.getMinZoom(), z));
+    const clamp = (zoom) => Math.min(map.getMaxZoom(), Math.max(map.getMinZoom(), zoom));
 
     map.getContainer().addEventListener(
       "wheel",
       (e) => {
         e.preventDefault(); // verhindert auch das Seiten-Zoomen beim Trackpad-Pinch
         if (map._animatingZoom) return;
-        // Pinch auf dem Trackpad kommt als Mausrad mit Strg und sehr kleinen Werten.
-        const delta = L.DomEvent.getWheelDelta(e) * (e.ctrlKey ? 0.012 : 0.006);
-        if (!delta) return;
+        // Rohwerte lesen: Leaflets getWheelDelta hängt von Betriebssystem und Pixeldichte ab.
+        const px = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaMode === 2 ? e.deltaY * 100 : e.deltaY;
+        if (!px) return;
         if (frame === null) start();
+        const dir = px < 0 ? 1 : -1;
+        if (!active) {
+          const notch = e.wheelDeltaY && Math.abs(e.wheelDeltaY) >= 120 && e.wheelDeltaY % 120 === 0;
+          kind = e.ctrlKey ? "pinch" : e.deltaMode !== 0 || Math.abs(px) >= 50 || notch ? "wheel" : "trackpad";
+          gestureStart = z;
+          // Rad-Schritte während des Ausgleitens zählen ab dem bisherigen Ziel weiter.
+          const base = kind === "wheel" && goal % 1 === 0 && dir === direction ? goal : z;
+          goal = kind === "wheel" ? (dir > 0 ? Math.floor(base + 1e-6) + 1 : Math.ceil(base - 1e-6) - 1) : z;
+        } else if (kind === "wheel") {
+          goal += dir;
+        }
+        if (kind !== "wheel") {
+          const dz = kind === "pinch" ? -px * PINCH_LEVEL_PER_PX : -px / TRACKPAD_PX_PER_LEVEL;
+          goal += Math.max(-MAX_STEP, Math.min(MAX_STEP, dz));
+        }
+        goal = clamp(goal);
+        direction = dir;
         anchorPx = map.mouseEventToContainerPoint(e);
         anchorLatLng = map.containerPointToLatLng(anchorPx);
-        direction = Math.sign(delta);
-        goal = clamp(goal + delta);
-        wheeling = true;
+        active = true;
         clearTimeout(idleTimer);
-        idleTimer = setTimeout(() => {
-          wheeling = false;
-          // Auf die nächste ganze Stufe einrasten. Bliebe die Karte dabei auf der Ausgangsstufe,
-          // obwohl merklich gescrollt wurde (z. B. ein einzelner Rad-Schritt), eine Stufe weiter.
-          let target = Math.round(goal);
-          if (target === Math.round(gestureStart) && Math.abs(goal - gestureStart) > 0.15) target += direction;
-          goal = clamp(target);
-        }, 140);
+        idleTimer = setTimeout(endGesture, IDLE_MS);
       },
       { passive: false }
     );
-    // Wer während des Zoomens zieht, übernimmt die Karte.
-    map.on("dragstart", () => finish(false));
+
+    function endGesture() {
+      active = false;
+      if (kind === "wheel" || restsAnywhere()) return;
+      // Auf eine ganze Stufe ausgleiten – in die Richtung, in die die Bewegung gerade läuft.
+      v = Math.max(-8, Math.min(8, v));
+      let target = Math.round(z + v * 0.15);
+      if (target === Math.round(gestureStart) && Math.abs(goal - gestureStart) > 0.15) target = Math.round(gestureStart) + direction;
+      goal = clamp(target);
+    }
+
+    // Übernimmt etwas anderes die Karte (Ziehen, Flug, Zoom-Tasten), endet die Schleife sofort
+    // und ohne Sprung auf der aktuellen Zwischenstufe.
+    map.on("movestart", () => {
+      if (!own && frame !== null) halt(false);
+    });
+    // Ohne hochauflösenden Bildschirm: Bleibt die Karte nach Ziehen oder Fingergeste zwischen
+    // zwei Stufen stehen, gleitet sie auf die nächste ganze Stufe.
+    map.on("moveend", () => {
+      if (restsAnywhere() || frame !== null || !(map.getZoom() % 1)) return;
+      requestAnimationFrame(() => {
+        if (frame !== null || map._animatingZoom || map._flyToFrame || !(map.getZoom() % 1)) return;
+        if ((map._panAnim && map._panAnim._inProgress) || (map.dragging && map.dragging.moving())) return;
+        start();
+        kind = "wheel";
+        anchorPx = map.getSize().divideBy(2);
+        anchorLatLng = map.getCenter();
+        goal = clamp(Math.round(z));
+      });
+    });
 
     function start() {
+      App.cancelFlight();
       map._stop(); // laufende Flug- oder Schwenk-Animation anhalten
-      goal = map.getZoom();
-      gestureStart = goal;
+      z = map.getZoom();
+      v = 0;
+      goal = z;
+      direction = 0;
+      active = false;
       moved = false;
       lastTime = 0;
       frame = requestAnimationFrame(step);
@@ -137,35 +248,56 @@
 
     function step(now) {
       // Der Zeitstempel des ersten Frames kann vor dem Start liegen: dann 1 Frame annehmen.
-      const dt = lastTime && now > lastTime ? Math.min(64, now - lastTime) : 16;
+      const dt = lastTime && now > lastTime ? Math.min(0.064, (now - lastTime) / 1000) : 0.016;
       lastTime = now;
-      const current = map.getZoom();
-      let next = current + (goal - current) * (1 - Math.exp(-dt / SMOOTHING_MS));
-      const settled = !wheeling && Math.abs(goal - next) < 0.004;
+      // Kritisch gedämpfte Feder in geschlossener Form (stabil bei jeder Bildrate)
+      const w = active && kind !== "wheel" ? FOLLOW : GLIDE;
+      const x = z - goal;
+      const t = (v + w * x) * dt;
+      const decay = Math.exp(-w * dt);
+      let next = goal + (x + t) * decay;
+      v = (v - w * t) * decay;
+      if (next !== clamp(next)) {
+        next = clamp(next);
+        v = 0;
+      }
+      const settled = !active && Math.abs(goal - next) < 0.01 && Math.abs(v) < 0.1;
       if (settled) next = goal;
-      if (next !== current) {
+      if (next !== z) {
+        z = next;
         // Die Stelle unter dem Mauszeiger bleibt an ihrem Platz.
         const offset = anchorPx.subtract(map.getSize().divideBy(2));
-        const center = map.unproject(map.project(anchorLatLng, next).subtract(offset), next);
+        const center = map.unproject(map.project(anchorLatLng, z).subtract(offset), z);
         if (!moved) {
+          own = true;
           map._moveStart(true, false);
+          own = false;
           moved = true;
         }
-        map._move(center, next);
+        // pinch: Kachel-Ebenen werden nur skaliert und erst beim Wechsel der Stufe neu
+        // aufgebaut – ohne das Flag würde Leaflet das Raster in jedem Frame zurücksetzen.
+        map._move(center, z, { pinch: true });
       }
-      if (settled) return finish(true);
+      if (settled) return halt(true);
       frame = requestAnimationFrame(step);
     }
 
-    function finish(snapped) {
+    // complete: true beendet die Bewegung selbst ("moveend"/"zoomend"); bei false übernimmt
+    // eine andere Bewegung und meldet ihr Ende später selbst.
+    function halt(complete) {
       if (frame === null) return;
       cancelAnimationFrame(frame);
       clearTimeout(idleTimer);
       frame = null;
-      wheeling = false;
-      if (moved) map._moveEnd(true);
-      if (!snapped && map.getZoom() % 1) map.setZoom(Math.round(map.getZoom()), { animate: false });
+      active = false;
+      v = 0;
+      if (!moved) return;
+      moved = false;
+      map.fire("zoom"); // ein vollständiger Durchlauf: Kacheln nachladen und aufräumen
+      if (complete) map._moveEnd(true);
     }
+
+    return () => halt(true);
   }
 
   // Breite und Randabstände der Infofenster: auf schmalen Bildschirmen passt sich die
@@ -184,9 +316,24 @@
   function setStyle(id) {
     const style = styleById(id);
     if (style.id === styleId) return;
-    if (tileLayer) tileLayer.remove();
-    // keepBuffer: mehr Kacheln am Rand vorhalten, damit beim Verschieben nichts aufblitzt
-    tileLayer = L.tileLayer(style.url, { ...style.options, keepBuffer: 4, className: `tiles-${style.id}` }).addTo(App.map);
+    const old = tileLayer;
+    // updateWhenIdle: false lädt Kacheln auch auf dem Smartphone schon während der Bewegung
+    // (Leaflet wartet dort sonst, bis die Karte steht).
+    tileLayer = new BufferedTiles(style.url, {
+      ...style.options,
+      edgeBuffer: 1,
+      keepBuffer: 2,
+      updateWhenIdle: false,
+      updateWhenZooming: true,
+      updateInterval: 100,
+      className: `tiles-${style.id}`,
+    }).addTo(App.map);
+    // Der alte Stil bleibt liegen, bis der neue geladen ist – kein leerer Moment beim Wechsel.
+    if (old) {
+      const drop = () => old._map && old.remove();
+      tileLayer.once("load", () => setTimeout(drop, 250));
+      setTimeout(drop, 3000);
+    }
     styleId = style.id;
     App.map.getContainer().dataset.mapStyle = style.id;
     renderStyleOptions();
@@ -224,8 +371,9 @@
       styleBtn.classList.toggle("active", open);
     };
 
-    document.getElementById("zoom-in").addEventListener("click", () => map.zoomIn(1));
-    document.getElementById("zoom-out").addEventListener("click", () => map.zoomOut(1));
+    // Die Tasten führen immer auf eine ganze Stufe (dort sind die Kacheln am schärfsten).
+    document.getElementById("zoom-in").addEventListener("click", () => map.setZoom(Math.floor(map.getZoom() + 1e-6) + 1));
+    document.getElementById("zoom-out").addEventListener("click", () => map.setZoom(Math.ceil(map.getZoom() - 1e-6) - 1));
     styleBtn.addEventListener("click", (e) => {
       e.stopPropagation();
       setPanel(panel.hidden);
@@ -250,6 +398,9 @@
     const controls = document.getElementById("map-controls");
     L.DomEvent.disableClickPropagation(controls);
     L.DomEvent.disableScrollPropagation(controls);
+
+    // Wer die Karte selbst zieht, bricht einen laufenden Flug ab.
+    map.on("dragstart", App.cancelFlight);
   }
 
   async function locate() {
@@ -283,26 +434,46 @@
     }).addTo(App.map);
   };
 
-  // Fliegt zu einer Position und ruft danach "done" auf. Startet währenddessen
-  // ein neuer Flug, wird der alte Callback verworfen.
+  // Bewegt die Karte zu einer Position und ruft danach "done" auf. Liegt das Ziel in der
+  // Nähe, gleitet die Karte direkt hin; nur bei weiten Wegen fliegt sie (heraus- und wieder
+  // hineinzoomen). Greift man währenddessen selbst ein oder startet ein neuer Flug, wird
+  // "done" verworfen.
   // offsetY: Der Ort landet so viele Pixel unterhalb der Mitte – Platz für das
   // Infofenster darüber, damit die Karte danach nicht noch einmal nachrücken muss.
   let flightId = 0;
+  App.cancelFlight = function () {
+    flightId++;
+  };
   App.flyTo = function (latlng, minZoom, done, { offsetY = 0 } = {}) {
     const map = App.map;
+    if (stopWheelZoom) stopWheelZoom();
+    map._stop();
     const zoom = Math.max(map.getZoom(), minZoom);
     const target = offsetY
       ? map.unproject(map.project(L.latLng(latlng), zoom).subtract([0, offsetY]), zoom)
       : L.latLng(latlng);
     const id = ++flightId;
-    if ((map.getCenter().distanceTo(target) < 2 && map.getZoom() === zoom) || App.prefersReducedMotion()) {
+    const distance = () => map.project(map.getCenter(), zoom).distanceTo(map.project(target, zoom));
+    const arrived = () => map.getZoom() === zoom && distance() < 2;
+    if (arrived() || App.prefersReducedMotion()) {
       map.setView(target, zoom, { animate: false });
       if (done) done();
       return;
     }
-    map.once("moveend", () => {
-      if (id === flightId && done) done();
-    });
-    map.flyTo(target, zoom, { duration: 0.7 });
+    // Fremde oder vorzeitige "moveend"-Ereignisse zählen nicht: erst die Ankunft löst "done" aus.
+    const onEnd = () => {
+      if (id !== flightId) return map.off("moveend", onEnd);
+      if (!arrived()) return;
+      map.off("moveend", onEnd);
+      if (done) done();
+    };
+    map.on("moveend", onEnd);
+    const d = distance();
+    const size = map.getSize();
+    if (map.getZoom() === zoom && d <= Math.max(size.x, size.y)) {
+      map.panTo(target, { animate: true, duration: Math.min(0.6, 0.3 + d / 2000), easeLinearity: 0.2 });
+    } else {
+      map.flyTo(target, zoom, { duration: Math.min(1.1, 0.6 + d / 6000) });
+    }
   };
 })();

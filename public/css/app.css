@@ -1823,7 +1823,10 @@ textarea.row-input { display: block; padding: 14px 20px; line-height: 1.4; resiz
     }
   }
 
-  /* Griff und Kopfzeile: hier lässt sich das Sheet nach unten wegziehen (sheets.js) */
+  /* Griff und Kopfzeile: hier lässt sich das Sheet nach unten wegziehen (sheets.js).
+     Während des Aufwachsens gilt das für die ganze Hülle – der Browser trifft dann im oberen
+     Teil mitunter noch sie statt des Griffs. Listen im Sheet rollen trotzdem weiter. */
+  [data-sheet].sheet-rising,
   [data-sheet-handle] {
     touch-action: none;
     -webkit-user-select: none;

@@ -10,6 +10,7 @@
   const DISMISS_MAX = 170; // … höchstens aber so viele px
   const FLICK = 0.5; // px/ms: ein schneller Wisch nach unten schließt unabhängig von der Strecke
   const EASE = "cubic-bezier(0.32, 0.72, 0, 1)"; // wie --ease-drawer
+  const RISE_MS = 440; // wie --sheet-rise
   const FALL_MS = 300; // wie --sheet-fall: Hülle und Innenfläche kommen gemeinsam an
   const SNAP_MS = 380;
 
@@ -135,18 +136,52 @@
   }
 
   function bindDrag(sheet) {
-    let drag = null; // { id, zone, startY, base, offset, moved, samples }
+    const zones = [...sheet.querySelectorAll("[data-sheet-handle]")];
+    const closer = sheet.querySelector("[data-sheet-close]");
+    let drag = null; // { id, startY, base, offset, moved, samples }
     let settle = null; // laufende Rückstell-Animation der Hülle
+    let parked = 0; // Timer: Lage erst zurücksetzen, wenn das Sheet ausgeblendet ist
+    let rising = 0; // Timer: Ende des Aufwachsens
 
     const place = (y) => {
       sheet.style.transform = y ? `translate3d(0, ${y}px, 0)` : "";
     };
 
-    // Lässt die Hülle von ihrer aktuellen Lage zurück auf die Ruhelage gleiten.
-    const settleFrom = (from, duration) => {
-      place(0);
+    const within = (el, e) => {
+      const box = el.getBoundingClientRect();
+      return e.clientX >= box.left && e.clientX <= box.right && e.clientY >= box.top && e.clientY <= box.bottom;
+    };
+
+    // Solange das Sheet aufwächst, trifft ein Tipp im oberen Teil mitunter nur die Hülle:
+    // Chromium rechnet den Zuschnitt der Innenfläche erst nach der Animation neu. Griff,
+    // Kopfzeile und X sind dann schon zu sehen – also entscheidet dort die Lage des Tipps.
+    const onCloser = (e) => !!closer && e.target === sheet && within(closer, e);
+    const onHandle = (e) => {
+      if (e.target === sheet) return !onCloser(e) && zones.some((zone) => within(zone, e));
+      return !!e.target.closest("[data-sheet-handle]") && !e.target.closest("button, a, input, select, textarea, label");
+    };
+
+    // Beendet das Ziehen und gibt den Zeiger frei; liefert den letzten Stand.
+    const release = () => {
+      const last = drag;
+      drag = null;
+      if (last && sheet.hasPointerCapture(last.id)) sheet.releasePointerCapture(last.id);
+      return last;
+    };
+
+    // Bringt die Hülle aus der Lage `from` in die Ruhelage. `leaving`: Das Sheet schließt gerade.
+    const settleFrom = (from, duration, leaving) => {
       if (settle) settle.cancel();
       settle = null;
+      clearTimeout(parked);
+      if (from && leaving && reducedMotion.matches) {
+        // Ohne Bewegung blendet das Sheet dort aus, wo es losgelassen wurde. Erst danach
+        // kehrt die (dann unsichtbare) Hülle in die Ruhelage zurück.
+        place(from);
+        parked = setTimeout(() => place(0), duration);
+        return;
+      }
+      place(0);
       if (!from || reducedMotion.matches) return;
       const animation = sheet.animate(
         [{ transform: `translate3d(0, ${from}px, 0)` }, { transform: "translate3d(0, 0, 0)" }],
@@ -169,10 +204,7 @@
 
     const end = (e, cancelled) => {
       if (!drag || e.pointerId !== drag.id) return;
-      const { zone, moved, offset, samples } = drag;
-      drag = null;
-      if (zone.hasPointerCapture(e.pointerId)) zone.releasePointerCapture(e.pointerId);
-      sheet.classList.remove("sheet-dragging");
+      const { moved, offset, samples } = release();
       if (!moved) return;
 
       const velocity = cancelled ? 0 : velocityOf(samples, e.timeStamp);
@@ -182,76 +214,98 @@
       if (dismiss) {
         // Die Hülle gleitet zurück, während die Innenfläche (CSS) zur Leiste zusammenläuft:
         // Aus jeder Lage landet das Sheet genau in der Tab-Leiste.
-        settleFrom(offset, FALL_MS);
+        settleFrom(offset, FALL_MS, true);
         sheets.close(sheet);
       } else {
-        settleFrom(offset, SNAP_MS);
+        settleFrom(offset, SNAP_MS, false);
       }
     };
 
-    sheet.querySelectorAll("[data-sheet-handle]").forEach((zone) => {
-      zone.addEventListener("pointerdown", (e) => {
-        if (drag || sheet.hidden || !mobile.matches) return;
-        if (e.pointerType === "mouse" && e.button !== 0) return;
-        if (e.target.closest("button, a, input, select, textarea, label")) return;
+    // Alle Zeiger-Ereignisse laufen über die Hülle: Sie hält auch den Zeiger fest.
+    sheet.addEventListener("pointerdown", (e) => {
+      if (drag || sheet.hidden || !mobile.matches) return;
+      if (e.pointerType === "mouse" && e.button !== 0) return;
+      if (!onHandle(e)) return;
 
-        // Mitten im Zurückgleiten gegriffen: von der aktuellen Lage aus weiterziehen.
-        const base = currentOffset(sheet);
-        if (settle) {
-          settle.cancel();
-          settle = null;
-        }
-        place(base);
-        drag = {
-          id: e.pointerId,
-          zone,
-          startY: e.clientY,
-          base,
-          offset: base,
-          moved: base !== 0,
-          samples: [{ t: e.timeStamp, y: e.clientY }],
-        };
-        zone.setPointerCapture(e.pointerId);
-      });
-
-      zone.addEventListener("pointermove", (e) => {
-        if (!drag || e.pointerId !== drag.id) return;
-        const delta = e.clientY - drag.startY;
-        if (!drag.moved) {
-          if (Math.abs(delta) < SLOP) return;
-          drag.moved = true;
-          // Ohne Sprung losfahren: Die Strecke bis zur Schwelle zählt nicht mit.
-          drag.startY += Math.sign(delta) * SLOP;
-          sheet.classList.add("sheet-dragging");
-        }
-        const raw = drag.base + (e.clientY - drag.startY);
-        drag.offset = raw >= 0 ? raw : -rubber(-raw);
-        place(drag.offset);
-
-        drag.samples.push({ t: e.timeStamp, y: e.clientY });
-        while (drag.samples.length > 2 && e.timeStamp - drag.samples[0].t > 100) drag.samples.shift();
-      });
-
-      zone.addEventListener("pointerup", (e) => end(e, false));
-      zone.addEventListener("pointercancel", (e) => end(e, true));
+      // Mitten im Zurückgleiten gegriffen: von der aktuellen Lage aus weiterziehen.
+      const base = currentOffset(sheet);
+      if (settle) {
+        settle.cancel();
+        settle = null;
+      }
+      clearTimeout(parked);
+      place(base);
+      drag = {
+        id: e.pointerId,
+        startY: e.clientY,
+        base,
+        offset: base,
+        moved: base !== 0,
+        samples: [{ t: e.timeStamp, y: e.clientY }],
+      };
+      sheet.setPointerCapture(e.pointerId);
     });
 
-    // Wird das Sheet anderweitig geschlossen, während es verschoben ist: Lage aufräumen.
+    sheet.addEventListener("pointermove", (e) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      // Maus ohne gedrückte Taste: Das Loslassen ging verloren (z. B. außerhalb des Fensters).
+      if (e.pointerType === "mouse" && !(e.buttons & 1)) {
+        end(e, true);
+        return;
+      }
+      const delta = e.clientY - drag.startY;
+      if (!drag.moved) {
+        if (Math.abs(delta) < SLOP) return;
+        drag.moved = true;
+        // Ohne Sprung losfahren: Die Strecke bis zur Schwelle zählt nicht mit.
+        drag.startY += Math.sign(delta) * SLOP;
+      }
+      const raw = drag.base + (e.clientY - drag.startY);
+      drag.offset = raw >= 0 ? raw : -rubber(-raw);
+      place(drag.offset);
+
+      drag.samples.push({ t: e.timeStamp, y: e.clientY });
+      while (drag.samples.length > 2 && e.timeStamp - drag.samples[0].t > 100) drag.samples.shift();
+    });
+
+    sheet.addEventListener("pointerup", (e) => end(e, false));
+    sheet.addEventListener("pointercancel", (e) => end(e, true));
+    // Nach pointerup und pointercancel ist das Ziehen schon beendet; hier landet nur, wem der
+    // Zeiger auf anderem Weg entzogen wurde.
+    sheet.addEventListener("lostpointercapture", (e) => end(e, true));
+
+    sheet.addEventListener("click", (e) => {
+      if (mobile.matches && onCloser(e)) sheets.close(sheet);
+    });
+
     new MutationObserver(() => {
-      if (!sheet.hidden || drag === null) return;
-      const { offset, zone, id } = drag;
-      drag = null;
-      if (zone.hasPointerCapture(id)) zone.releasePointerCapture(id);
-      sheet.classList.remove("sheet-dragging");
-      settleFrom(offset, FALL_MS);
+      clearTimeout(rising);
+      if (!sheet.hidden) {
+        // Frisch geöffnet: Ruhelage, und bis zum Ende des Aufwachsens gehört jede Berührung
+        // der Hülle dem Sheet (siehe .sheet-rising in app.css).
+        clearTimeout(parked);
+        place(0);
+        if (mobile.matches) {
+          sheet.classList.add("sheet-rising");
+          rising = setTimeout(() => sheet.classList.remove("sheet-rising"), RISE_MS + 80);
+        }
+        return;
+      }
+      sheet.classList.remove("sheet-rising");
+      // Anderweitig geschlossen, während das Sheet verschoben ist: Lage aufräumen.
+      const last = release();
+      if (last) settleFrom(last.offset, FALL_MS, true);
     }).observe(sheet, { attributes: true, attributeFilter: ["hidden"] });
 
     // Wechsel auf die breite Ansicht: Dort gibt es kein Ziehen.
     mobile.addEventListener("change", () => {
       if (mobile.matches) return;
-      drag = null;
+      release();
       if (settle) settle.cancel();
       settle = null;
+      clearTimeout(parked);
+      clearTimeout(rising);
+      sheet.classList.remove("sheet-rising");
       place(0);
     });
   }

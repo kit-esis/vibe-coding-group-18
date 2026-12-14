@@ -23,8 +23,8 @@ Startdaten an (`lib/seed.js`). Sie lassen sich in der App bearbeiten oder lösch
 - **Server:** Node.js, Express, EJS (`server.js`, `lib/`)
 - **Browser:** HTML, CSS, JavaScript ohne Build-Schritt (`views/`, `public/`)
 - **Karte:** Leaflet (wird lokal aus `node_modules` ausgeliefert). Alle Kartenstile zeigen
-  OpenStreetMap-Daten: „Modern“ (CARTO Voyager, Standard), „Hell“ (CARTO Positron) und
-  „Klassisch“ (OpenStreetMap-Kacheln von `tile.openstreetmap.org`). Den Standard legt
+  OpenStreetMap-Daten: „Klassisch“ (OpenStreetMap-Kacheln von `tile.openstreetmap.org`,
+  Standard), „Modern“ (CARTO Voyager) und „Hell“ (CARTO Positron). Den Standard legt
   `mapStyle` in `config.js` fest; in der App lässt er sich über die Ebenen-Taste umschalten.
 - **Adressen:** OpenStreetMap Nominatim · **Routen:** OSRM auf `routing.openstreetmap.de`
 - **Daten:** `data/db.json`; liegt im Container im Docker-Volume `/app/data` und übersteht Neustarts

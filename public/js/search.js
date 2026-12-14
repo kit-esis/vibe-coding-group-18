@@ -152,7 +152,7 @@
           <p class="poi-hint">Hier gibt es noch keinen POI. Möchtest du einen anlegen?</p>
           <div class="popup-actions">${buttons}</div>
         </article>`,
-        { maxWidth: 320, minWidth: 320, offset: [0, 0], autoPanPaddingTopLeft: [40, 90], autoPanPaddingBottomRight: [40, 100], className: "poi-popup-wrapper" }
+        { ...App.popupSize(), offset: [0, 0], className: "poi-popup-wrapper" }
       );
       placeMarker.on("popupclose", () => {
         // Marker verschwindet, sobald das Infofenster geschlossen wird.

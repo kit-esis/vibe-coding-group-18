@@ -69,6 +69,10 @@
     map.on("zoomend", updateLabels);
     updateLabels();
 
+    // Auf dem Smartphone weicht die Kartensteuerung dem Infofenster aus.
+    map.on("popupopen", () => document.body.classList.add("popup-open"));
+    map.on("popupclose", () => document.body.classList.remove("popup-open"));
+
     bindControls(map);
     return map;
   };
@@ -163,6 +167,15 @@
       if (!snapped && map.getZoom() % 1) map.setZoom(Math.round(map.getZoom()), { animate: false });
     }
   }
+
+  // Breite und Randabstände der Infofenster: auf schmalen Bildschirmen passt sich die
+  // Karte dem Platz an (Innenabstand der Fläche: 2 × 20 px, Rand: 2 × 12 px).
+  App.popupSize = function () {
+    const narrow = window.innerWidth <= 640;
+    const width = Math.min(320, window.innerWidth - 24 - (narrow ? 36 : 40));
+    const side = narrow ? 12 : 40;
+    return { maxWidth: width, minWidth: width, autoPanPaddingTopLeft: [side, 90], autoPanPaddingBottomRight: [side, 100] };
+  };
 
   function styleById(id) {
     return STYLES.find((s) => s.id === id) || STYLES[0];

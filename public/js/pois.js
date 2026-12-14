@@ -147,7 +147,7 @@
       const show = () => {
         openPoiId = poi.id;
         markSelected(poi.id);
-        L.popup({ maxWidth: 320, minWidth: 320, offset: [0, -40], autoPanPaddingTopLeft: [40, 90], autoPanPaddingBottomRight: [40, 100], poiId: poi.id, className: "poi-popup-wrapper" })
+        L.popup({ ...App.popupSize(), offset: [0, -40], poiId: poi.id, className: "poi-popup-wrapper" })
           .setLatLng(latlng)
           .setContent(pois.popupHtml(poi))
           .openOn(map);

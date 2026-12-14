@@ -46,8 +46,8 @@
      dichteres Glas für große Flächen mit viel Text (Sheets, Seitenleisten). */
   --glass: linear-gradient(180deg, rgba(255, 255, 255, 0.64) 0%, rgba(255, 255, 255, 0.48) 100%);
   --glass-filter: blur(14px) saturate(185%) brightness(1.03);
-  --glass-thick: linear-gradient(180deg, rgba(251, 251, 253, 0.8) 0%, rgba(247, 247, 250, 0.72) 100%);
-  --glass-thick-filter: blur(34px) saturate(200%);
+  --glass-thick: linear-gradient(180deg, rgba(252, 252, 254, 0.92) 0%, rgba(248, 248, 251, 0.88) 100%);
+  --glass-thick-filter: blur(40px) saturate(180%);
   /* Lichtkante: oben hell, unten schwächer, dazu ein feiner Schimmer nach innen */
   --glass-edge:
     inset 0 0 0 0.5px rgba(255, 255, 255, 0.62),
@@ -776,7 +776,7 @@ body.tour-editing .poi-marker:not(.poi-marker-temp) { cursor: copy; opacity: 1; 
 
 /* ---------- Infofenster ---------- */
 .leaflet-popup-content-wrapper {
-  padding: 0;
+  padding: 20px 20px 18px;
   border-radius: var(--r-panel);
   background: var(--glass-thick);
   -webkit-backdrop-filter: var(--glass-thick-filter);
@@ -793,10 +793,10 @@ body.tour-editing .poi-marker:not(.poi-marker-temp) { cursor: copy; opacity: 1; 
   .leaflet-popup-content-wrapper,
   .leaflet-popup-tip-container { transform: translateY(6px) scale(0.98); }
 }
-.leaflet-popup-content { margin: 18px 18px 16px; font-size: 15px; line-height: 1.4; }
+.leaflet-popup-content { margin: 0; font-size: 15px; line-height: 1.4; }
 .leaflet-container a.leaflet-popup-close-button {
-  top: 12px;
-  right: 12px;
+  top: 14px;
+  right: 14px;
   display: grid;
   place-items: center;
   width: 32px;
@@ -929,25 +929,29 @@ body.tour-editing .poi-marker:not(.poi-marker-temp) { cursor: copy; opacity: 1; 
 .map-hint {
   position: absolute;
   top: var(--panel-top);
-  left: 50%;
+  left: calc(var(--gap) + var(--safe-l));
+  right: calc(var(--gap) + var(--safe-r));
   z-index: 1060;
   display: flex;
   align-items: center;
   gap: 10px;
-  max-width: calc(100% - 24px);
-  padding: 7px 16px 7px 7px;
-  border-radius: 999px;
+  width: fit-content;
+  max-width: 460px;
+  margin-inline: auto;
+  padding: 7px 18px 7px 7px;
+  border-radius: 26px;
   font-size: 14px;
   font-weight: 500;
-  transform: translateX(-50%);
+  line-height: 1.25;
+  text-wrap: balance;
   transition:
     opacity 200ms var(--ease-out),
     transform 200ms var(--ease-out),
     display 200ms var(--ease-out) allow-discrete;
 }
-.map-hint[hidden] { display: none; opacity: 0; transform: translate(-50%, -8px); transition-duration: 140ms; pointer-events: none; }
+.map-hint[hidden] { display: none; opacity: 0; transform: translateY(-8px); transition-duration: 140ms; pointer-events: none; }
 @starting-style {
-  .map-hint:not([hidden]) { opacity: 0; transform: translate(-50%, -8px); }
+  .map-hint:not([hidden]) { opacity: 0; transform: translateY(-8px); }
 }
 .map-hint-icon {
   display: grid;
@@ -1654,7 +1658,9 @@ textarea.row-input { display: block; padding: 14px 20px; line-height: 1.4; resiz
   .category-chip { font-size: 14px; line-height: 1.15; padding-right: 8px; }
   .category-chip-name { white-space: normal; -webkit-hyphens: auto; hyphens: auto; }
   .poi-popup .poi-desc { max-height: 5.6em; }
-  .leaflet-popup-content { margin: 16px 16px 14px; }
+  .leaflet-popup-content-wrapper { padding: 18px 18px 16px; }
+  .map-controls { transition: opacity 180ms ease, transform 320ms var(--ease-drawer); }
+  body.popup-open .map-controls { opacity: 0; pointer-events: none; }
   .poi-title { font-size: 20px; }
   .toasts { top: calc(var(--safe-t) + var(--gap)); }
 }
@@ -1704,7 +1710,7 @@ textarea.row-input { display: block; padding: 14px 20px; line-height: 1.4; resiz
   .style-panel,
   .leaflet-popup-content-wrapper,
   .leaflet-popup-tip-container { transform: none !important; }
-  .map-hint { transform: translateX(-50%) !important; }
+  .map-hint { transform: none !important; }
   .dialog:not([open]),
   .side-panel[hidden] { opacity: 0; }
   @starting-style {

@@ -41,8 +41,11 @@
       zoomControl: false,
       attributionControl: false,
       zoomAnimation: !reduced,
+      // Mausrad/Trackpad: eigenes stufenloses Zoomen (siehe unten) statt Leaflets Stufen
+      scrollWheelZoom: reduced,
       maxZoom: 19,
     }).setView(center, zoom);
+    if (!reduced) enableSmoothWheelZoom(map);
 
     L.control
       .attribution({ position: "bottomleft", prefix: '<a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet</a>' })
@@ -70,6 +73,97 @@
     return map;
   };
 
+  // Stufenloses Zoomen mit Mausrad und Trackpad.
+  // Leaflet zoomt sonst in ganzen Stufen mit je einer eigenen Animation – mehrere
+  // Scroll-Schritte wirken dadurch abgehackt. Hier folgt der Zoom dem Rad fließend,
+  // die Stelle unter dem Mauszeiger bleibt stehen, und am Ende rastet die Karte weich
+  // auf der nächsten ganzen Stufe ein (dort sind die Kacheln scharf).
+  function enableSmoothWheelZoom(map) {
+    const SMOOTHING_MS = 70; // Zeitkonstante: wie schnell der Zoom dem Ziel folgt
+    let goal = 0;
+    let gestureStart = 0;
+    let direction = 0;
+    let wheeling = false;
+    let frame = null;
+    let lastTime = 0;
+    let moved = false;
+    let anchorPx = null;
+    let anchorLatLng = null;
+    let idleTimer = null;
+
+    const clamp = (z) => Math.min(map.getMaxZoom(), Math.max(map.getMinZoom(), z));
+
+    map.getContainer().addEventListener(
+      "wheel",
+      (e) => {
+        e.preventDefault(); // verhindert auch das Seiten-Zoomen beim Trackpad-Pinch
+        if (map._animatingZoom) return;
+        // Pinch auf dem Trackpad kommt als Mausrad mit Strg und sehr kleinen Werten.
+        const delta = L.DomEvent.getWheelDelta(e) * (e.ctrlKey ? 0.012 : 0.006);
+        if (!delta) return;
+        if (frame === null) start();
+        anchorPx = map.mouseEventToContainerPoint(e);
+        anchorLatLng = map.containerPointToLatLng(anchorPx);
+        direction = Math.sign(delta);
+        goal = clamp(goal + delta);
+        wheeling = true;
+        clearTimeout(idleTimer);
+        idleTimer = setTimeout(() => {
+          wheeling = false;
+          // Auf die nächste ganze Stufe einrasten. Bliebe die Karte dabei auf der Ausgangsstufe,
+          // obwohl merklich gescrollt wurde (z. B. ein einzelner Rad-Schritt), eine Stufe weiter.
+          let target = Math.round(goal);
+          if (target === Math.round(gestureStart) && Math.abs(goal - gestureStart) > 0.15) target += direction;
+          goal = clamp(target);
+        }, 140);
+      },
+      { passive: false }
+    );
+    // Wer während des Zoomens zieht, übernimmt die Karte.
+    map.on("dragstart", () => finish(false));
+
+    function start() {
+      map._stop(); // laufende Flug- oder Schwenk-Animation anhalten
+      goal = map.getZoom();
+      gestureStart = goal;
+      moved = false;
+      lastTime = 0;
+      frame = requestAnimationFrame(step);
+    }
+
+    function step(now) {
+      // Der Zeitstempel des ersten Frames kann vor dem Start liegen: dann 1 Frame annehmen.
+      const dt = lastTime && now > lastTime ? Math.min(64, now - lastTime) : 16;
+      lastTime = now;
+      const current = map.getZoom();
+      let next = current + (goal - current) * (1 - Math.exp(-dt / SMOOTHING_MS));
+      const settled = !wheeling && Math.abs(goal - next) < 0.004;
+      if (settled) next = goal;
+      if (next !== current) {
+        // Die Stelle unter dem Mauszeiger bleibt an ihrem Platz.
+        const offset = anchorPx.subtract(map.getSize().divideBy(2));
+        const center = map.unproject(map.project(anchorLatLng, next).subtract(offset), next);
+        if (!moved) {
+          map._moveStart(true, false);
+          moved = true;
+        }
+        map._move(center, next);
+      }
+      if (settled) return finish(true);
+      frame = requestAnimationFrame(step);
+    }
+
+    function finish(snapped) {
+      if (frame === null) return;
+      cancelAnimationFrame(frame);
+      clearTimeout(idleTimer);
+      frame = null;
+      wheeling = false;
+      if (moved) map._moveEnd(true);
+      if (!snapped && map.getZoom() % 1) map.setZoom(Math.round(map.getZoom()), { animate: false });
+    }
+  }
+
   function styleById(id) {
     return STYLES.find((s) => s.id === id) || STYLES[0];
   }
@@ -78,7 +172,8 @@
     const style = styleById(id);
     if (style.id === styleId) return;
     if (tileLayer) tileLayer.remove();
-    tileLayer = L.tileLayer(style.url, { ...style.options, className: `tiles-${style.id}` }).addTo(App.map);
+    // keepBuffer: mehr Kacheln am Rand vorhalten, damit beim Verschieben nichts aufblitzt
+    tileLayer = L.tileLayer(style.url, { ...style.options, keepBuffer: 4, className: `tiles-${style.id}` }).addTo(App.map);
     styleId = style.id;
     App.map.getContainer().dataset.mapStyle = style.id;
     renderStyleOptions();

@@ -138,8 +138,12 @@ button:disabled { cursor: default; }
 #map { position: absolute; inset: 0; background: #f2efe9; }
 .leaflet-container { font: inherit; background: #f2efe9; }
 .leaflet-container a { color: var(--blue); }
-/* Der klassische OSM-Stil ist sehr bunt: etwas ruhiger darstellen. */
-.tiles-osm { filter: saturate(0.72) brightness(1.03) contrast(0.95); }
+/* Der klassische OSM-Stil ist sehr bunt: etwas ruhiger darstellen. Der Filter liegt auf
+   den einzelnen Kacheln (einmal beim Zeichnen), nicht auf der ganzen Ebene – sonst müsste
+   er beim Zoomen in jedem Frame neu berechnet werden. */
+.tiles-osm .leaflet-tile { filter: saturate(0.72) brightness(1.03) contrast(0.95); }
+/* Zoom per Taste/Doppelklick: kräftiges ease-out (Dauer bleibt Leaflets 250 ms) */
+.leaflet-zoom-anim .leaflet-zoom-animated { transition-timing-function: var(--ease-out); }
 body.picking #map, body.picking .leaflet-interactive { cursor: crosshair; }
 
 .leaflet-control-attribution.leaflet-control {

@@ -89,17 +89,51 @@
       });
     },
 
+    prefersReducedMotion() {
+      return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    },
+
+    // 1 -> "1 Stopp", 3 -> "3 Stopps"
+    plural(count, one, many) {
+      return `${count} ${count === 1 ? one : many}`;
+    },
+
+    // Hinweis unten am Bildschirm. Der Timer pausiert, solange der Tab nicht sichtbar ist,
+    // damit keine Meldung ungelesen verschwindet.
     toast(message, type = "info", timeout = 3500) {
       const container = document.getElementById("toasts");
       if (!container) return;
       const el = document.createElement("div");
       el.className = `toast toast-${type}`;
+      el.setAttribute("role", type === "error" ? "alert" : "status");
       el.textContent = message;
       container.appendChild(el);
-      setTimeout(() => {
+
+      let remaining = timeout;
+      let startedAt = 0;
+      let timer = null;
+
+      const dismiss = () => {
+        document.removeEventListener("visibilitychange", onVisibility);
         el.classList.add("toast-hide");
-        setTimeout(() => el.remove(), 300);
-      }, timeout);
+        el.addEventListener("transitionend", () => el.remove(), { once: true });
+        setTimeout(() => el.remove(), 400); // Fallback ohne Transition
+      };
+      const start = () => {
+        startedAt = Date.now();
+        timer = setTimeout(dismiss, remaining);
+      };
+      const onVisibility = () => {
+        if (document.hidden) {
+          clearTimeout(timer);
+          remaining = Math.max(0, remaining - (Date.now() - startedAt));
+        } else {
+          start();
+        }
+      };
+
+      document.addEventListener("visibilitychange", onVisibility);
+      if (!document.hidden) start();
     },
   });
 })();

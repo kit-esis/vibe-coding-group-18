@@ -2,7 +2,8 @@
 (function () {
   App.initMap = function () {
     const { center, zoom } = App.config.city;
-    const map = L.map("map", { zoomControl: false }).setView(center, zoom);
+    // Bei reduzierter Bewegung springt die Karte, statt zu zoomen.
+    const map = L.map("map", { zoomControl: false, zoomAnimation: !App.prefersReducedMotion() }).setView(center, zoom);
 
     L.control.zoom({ position: "bottomright", zoomInTitle: "Hineinzoomen", zoomOutTitle: "Herauszoomen" }).addTo(map);
     L.control.scale({ position: "bottomleft", imperial: false }).addTo(map);
@@ -14,6 +15,15 @@
     }).addTo(map);
 
     map.attributionControl.setPrefix('<a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet</a>');
+
+    // Leaflet verschiebt die Karte für Infofenster (autoPan) immer animiert.
+    // Bei reduzierter Bewegung wird daraus ein Sprung.
+    if (App.prefersReducedMotion()) {
+      const panBy = map.panBy;
+      map.panBy = function (offset, options) {
+        return panBy.call(this, offset, { ...options, animate: false });
+      };
+    }
 
     App.map = map;
     return map;
@@ -27,7 +37,8 @@
     const target = L.latLng(latlng);
     const zoom = Math.max(map.getZoom(), minZoom);
     const id = ++flightId;
-    if (map.getCenter().distanceTo(target) < 2 && map.getZoom() === zoom) {
+    if ((map.getCenter().distanceTo(target) < 2 && map.getZoom() === zoom) || App.prefersReducedMotion()) {
+      map.setView(target, zoom, { animate: false });
       if (done) done();
       return;
     }

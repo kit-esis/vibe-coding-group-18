@@ -56,7 +56,7 @@
     document.getElementById("list-query").hidden = !query;
     document.getElementById("list-query-text").textContent = query;
 
-    let summary = `${visible.length} von ${all.length} Orten`;
+    let summary = `${visible.length} von ${App.plural(all.length, "Ort", "Orten")}`;
     if (hiddenByFilter > 0) summary += ` · ${hiddenByFilter} durch Filter ausgeblendet`;
     document.getElementById("list-summary").textContent = summary;
 

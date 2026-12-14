@@ -101,6 +101,7 @@
         if (!btn || btn.dataset.mode === mode) return;
         mode = btn.dataset.mode;
         localStorage.setItem("stadtapp.routeMode", mode);
+        renderModes();
         calculate();
       });
       document.getElementById("route-close").addEventListener("click", () => routing.clear());
@@ -150,7 +151,10 @@
   });
 
   function renderModes() {
-    document.querySelectorAll("#route-modes [data-mode]").forEach((btn) => {
+    const tabs = document.getElementById("route-modes");
+    tabs.style.setProperty("--n", MODES.length);
+    tabs.style.setProperty("--i", Math.max(0, MODES.findIndex((m) => m.id === mode)));
+    tabs.querySelectorAll("[data-mode]").forEach((btn) => {
       const active = btn.dataset.mode === mode;
       btn.classList.toggle("active", active);
       btn.setAttribute("aria-checked", String(active));
@@ -222,6 +226,7 @@
       paddingTopLeft: [isMobile ? 30 : 60, 60],
       paddingBottomRight: [isMobile ? 30 : 60, isMobile ? 220 : 60],
       maxZoom: 17,
+      animate: !App.prefersReducedMotion(),
     });
   }
 })();

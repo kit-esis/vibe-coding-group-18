@@ -220,9 +220,18 @@
         if (tour) deleteTour(tour);
         break;
       case "mode":
-        if (draft) {
+        if (draft && draft.mode !== el.dataset.mode) {
           draft.mode = el.dataset.mode;
-          update();
+          // Nur den Umschalter aktualisieren (nicht neu zeichnen), damit die Markierung gleiten kann.
+          const tabs = el.closest(".mode-tabs");
+          tabs.style.setProperty("--i", App.osrm.MODES.findIndex((m) => m.id === draft.mode));
+          tabs.querySelectorAll("[data-mode]").forEach((btn) => {
+            const active = btn.dataset.mode === draft.mode;
+            btn.classList.toggle("active", active);
+            btn.setAttribute("aria-checked", String(active));
+          });
+          updateMap();
+          refreshTotals();
         }
         break;
       case "up":
@@ -286,7 +295,7 @@
                 <span class="tour-list-icon" aria-hidden="true">${App.osrm.mode(tour.mode).icon}</span>
                 <span class="tour-list-text">
                   <span class="tour-list-title">${escapeHtml(tour.name)}</span>
-                  <span class="tour-list-sub">${stops.length} Stopps · ${escapeHtml(path)}</span>
+                  <span class="tour-list-sub">${App.plural(stops.length, "Stopp", "Stopps")} · ${escapeHtml(path)}</span>
                 </span>
               </button>
             </li>`;
@@ -327,7 +336,7 @@
       <div class="tour-scroll">
         <button type="button" class="text-btn tour-back" data-tour-action="back">← Alle Touren</button>
         <h3 class="tour-name">${escapeHtml(tour.name)}</h3>
-        <p class="tour-mode-line">Empfohlen: ${modeLabel(tour.mode)} · ${stops.length} Stopps</p>
+        <p class="tour-mode-line">Empfohlen: ${modeLabel(tour.mode)} · ${App.plural(stops.length, "Stopp", "Stopps")}</p>
         <div class="tour-totals" id="tour-totals">${totalsHtml(tour.poiIds)}</div>
         ${stops.length < 2 ? `<p class="tour-warning">Diese Tour hat nur noch ${stops.length} Ort${stops.length === 1 ? "" : "e"}, weil Orte gelöscht wurden. Bearbeite sie, um neue Stopps hinzuzufügen.</p>` : ""}
         <ol class="tour-stops">${items}</ol>
@@ -372,7 +381,8 @@
         </label>
         <div class="field">
           <span class="field-label">Empfohlene Fortbewegung</span>
-          <div class="mode-tabs" role="radiogroup" aria-label="Fortbewegung">${modes}</div>
+          <div class="mode-tabs" role="radiogroup" aria-label="Fortbewegung"
+               style="--n:${App.osrm.MODES.length};--i:${Math.max(0, App.osrm.MODES.findIndex((m) => m.id === draft.mode))}">${modes}</div>
         </div>
         <div class="tour-hint">👆 Klicke nacheinander auf Marker in der Karte oder auf Einträge in der Orte-Liste, um sie als Stopps hinzuzufügen.</div>
         <ol class="tour-stops">${items}</ol>
@@ -535,6 +545,7 @@
       paddingTopLeft: [mobile ? 30 : 60, 60],
       paddingBottomRight: [mobile ? 30 : 400, mobile ? Math.round(window.innerHeight * 0.5) : 60],
       maxZoom: 16,
+      animate: !App.prefersReducedMotion(),
     });
   }
 })();

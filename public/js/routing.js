@@ -231,7 +231,7 @@
     App.showMyPosition(from);
 
     const isMobile = window.matchMedia("(max-width: 640px)").matches;
-    App.map.fitBounds(layer.getBounds(), {
+    App.fitBounds(layer.getBounds(), {
       paddingTopLeft: [isMobile ? 30 : 60, 60],
       paddingBottomRight: [isMobile ? 30 : 60, isMobile ? 220 : 60],
       maxZoom: 17,

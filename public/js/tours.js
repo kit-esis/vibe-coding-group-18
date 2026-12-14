@@ -536,7 +536,7 @@
     if (!stops.length) return;
     const bounds = L.latLngBounds(stops.map((p) => [p.lat, p.lng]));
     const mobile = isMobile();
-    App.map.fitBounds(bounds, {
+    App.fitBounds(bounds, {
       paddingTopLeft: [mobile ? 30 : 60, 60],
       paddingBottomRight: [mobile ? 30 : 400, mobile ? Math.round(window.innerHeight * 0.5) : 60],
       maxZoom: 16,

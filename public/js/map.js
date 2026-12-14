@@ -165,6 +165,7 @@
     let anchorPx = null;
     let anchorLatLng = null;
     let idleTimer = null;
+    let lastEventTime = 0;
 
     const clamp = (zoom) => Math.min(map.getMaxZoom(), Math.max(map.getMinZoom(), zoom));
 
@@ -186,8 +187,17 @@
           const base = kind === "wheel" && goal % 1 === 0 && dir === direction ? goal : z;
           goal = kind === "wheel" ? (dir > 0 ? Math.floor(base + 1e-6) + 1 : Math.ceil(base - 1e-6) - 1) : z;
         } else if (kind === "wheel") {
-          goal += dir;
+          // Doch ein Trackpad? Dessen Ereignisse kommen dicht hintereinander und in beliebiger
+          // Größe; ein Mausrad liefert einzelne, gleich große Rastschritte.
+          const notchLike = e.deltaMode !== 0 || (e.wheelDeltaY && e.wheelDeltaY % 120 === 0) || Math.abs(px) >= 100;
+          if (!notchLike || e.timeStamp - lastEventTime < 30) {
+            kind = "trackpad";
+            goal = z;
+          } else {
+            goal += dir;
+          }
         }
+        lastEventTime = e.timeStamp;
         if (kind !== "wheel") {
           const dz = kind === "pinch" ? -px * PINCH_LEVEL_PER_PX : -px / TRACKPAD_PX_PER_LEVEL;
           goal += Math.max(-MAX_STEP, Math.min(MAX_STEP, dz));
@@ -209,7 +219,7 @@
       // Auf eine ganze Stufe ausgleiten – in die Richtung, in die die Bewegung gerade läuft.
       v = Math.max(-8, Math.min(8, v));
       let target = Math.round(z + v * 0.15);
-      if (target === Math.round(gestureStart) && Math.abs(goal - gestureStart) > 0.15) target = Math.round(gestureStart) + direction;
+      if (target === Math.round(gestureStart) && Math.abs(goal - gestureStart) > 0.15) target = Math.round(gestureStart) + Math.sign(goal - gestureStart);
       goal = clamp(target);
     }
 
@@ -223,7 +233,7 @@
     map.on("moveend", () => {
       if (restsAnywhere() || frame !== null || !(map.getZoom() % 1)) return;
       requestAnimationFrame(() => {
-        if (frame !== null || map._animatingZoom || map._flyToFrame || !(map.getZoom() % 1)) return;
+        if (frame !== null || map._animatingZoom || flying || !(map.getZoom() % 1)) return;
         if ((map._panAnim && map._panAnim._inProgress) || (map.dragging && map.dragging.moving())) return;
         start();
         kind = "wheel";
@@ -294,7 +304,10 @@
       if (!moved) return;
       moved = false;
       map.fire("zoom"); // ein vollständiger Durchlauf: Kacheln nachladen und aufräumen
+      // Ohne eigenes Ende trotzdem "zoomend" melden: Erst dann richtet Leaflet Linien
+      // (Routen, Touren) auf die neue Zoomstufe aus.
       if (complete) map._moveEnd(true);
+      else map.fire("zoomend");
     }
 
     return () => halt(true);
@@ -401,6 +414,10 @@
 
     // Wer die Karte selbst zieht, bricht einen laufenden Flug ab.
     map.on("dragstart", App.cancelFlight);
+    // Ein Flug meldet "moveend" erst an seinem Ende (oder wenn ihn etwas unterbricht).
+    map.on("moveend", () => {
+      flying = false;
+    });
   }
 
   async function locate() {
@@ -441,13 +458,42 @@
   // offsetY: Der Ort landet so viele Pixel unterhalb der Mitte – Platz für das
   // Infofenster darüber, damit die Karte danach nicht noch einmal nachrücken muss.
   let flightId = 0;
+  let pendingEnd = null; // wartender "moveend"-Handler des laufenden Flugs
+  let flying = false; // läuft gerade map.flyTo?
   App.cancelFlight = function () {
     flightId++;
+    flying = false;
+    if (pendingEnd) App.map.off("moveend", pendingEnd);
+    pendingEnd = null;
+  };
+
+  // Passt den Ausschnitt an (Route, Tour). Ohne hochauflösenden Bildschirm auf einer ganzen
+  // Zoomstufe: Sonst würde die Karte danach auf die nächste Stufe gleiten und den Inhalt
+  // womöglich wieder aus dem Bild schieben.
+  App.fitBounds = function (bounds, options = {}) {
+    const map = App.map;
+    App.cancelFlight();
+    if (stopWheelZoom) stopWheelZoom();
+    if (restsAnywhere() || App.prefersReducedMotion()) return map.fitBounds(bounds, options);
+    const padding = L.point(options.paddingTopLeft || [0, 0]).add(options.paddingBottomRight || [0, 0]);
+    const whole = Math.floor(map.getBoundsZoom(bounds, false, padding) + 1e-6);
+    return map.fitBounds(bounds, { ...options, maxZoom: Math.min(options.maxZoom ?? Infinity, whole) });
   };
   App.flyTo = function (latlng, minZoom, done, { offsetY = 0 } = {}) {
     const map = App.map;
+    // Läuft gerade Leaflets Zoom-Animation (Taste, Doppelklick), erst deren Ende abwarten.
+    if (map._animatingZoom) {
+      App.cancelFlight();
+      const id = flightId;
+      pendingEnd = () => {
+        if (id === flightId) App.flyTo(latlng, minZoom, done, { offsetY });
+      };
+      map.once("moveend", pendingEnd);
+      return;
+    }
     if (stopWheelZoom) stopWheelZoom();
     map._stop();
+    App.cancelFlight();
     const zoom = Math.max(map.getZoom(), minZoom);
     const target = offsetY
       ? map.unproject(map.project(L.latLng(latlng), zoom).subtract([0, offsetY]), zoom)
@@ -464,15 +510,17 @@
     const onEnd = () => {
       if (id !== flightId) return map.off("moveend", onEnd);
       if (!arrived()) return;
-      map.off("moveend", onEnd);
+      App.cancelFlight();
       if (done) done();
     };
+    pendingEnd = onEnd;
     map.on("moveend", onEnd);
     const d = distance();
     const size = map.getSize();
     if (map.getZoom() === zoom && d <= Math.max(size.x, size.y)) {
       map.panTo(target, { animate: true, duration: Math.min(0.6, 0.3 + d / 2000), easeLinearity: 0.2 });
     } else {
+      flying = true;
       map.flyTo(target, zoom, { duration: Math.min(1.1, 0.6 + d / 6000) });
     }
   };

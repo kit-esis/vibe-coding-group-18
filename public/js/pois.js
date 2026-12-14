@@ -158,6 +158,9 @@
         const share = window.matchMedia("(max-width: 640px)").matches ? 0.3 : 0.24;
         App.flyTo(latlng, 16, show, { offsetY: Math.round(Math.min(240, height * share)) });
       } else {
+        // Ein direkter Tipp auf einen Marker bricht einen noch laufenden Flug zu einem anderen Ort ab.
+        App.cancelFlight();
+        map._stop();
         show();
       }
     },

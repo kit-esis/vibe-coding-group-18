@@ -40,6 +40,9 @@ app.use(
   "/vendor/leaflet-rotate",
   express.static(path.join(__dirname, "node_modules", "leaflet-rotate", "dist"))
 );
+app.get("/vendor/leaflet-rotate/LICENSE", (req, res) => {
+  res.type("text/plain").sendFile(path.join(__dirname, "node_modules", "leaflet-rotate", "LICENSE"));
+});
 // Schrift Inter als Ersatz für Geräte ohne Apples Systemschrift (SF Pro).
 app.use(
   "/vendor/inter",

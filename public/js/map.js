@@ -34,16 +34,19 @@
 
   // ---------- Drehen ----------
   // Die Karte lässt sich drehen (Plugin leaflet-rotate, siehe server.js). Wie in Apple Karten:
-  // zwei Finger drehen, am Computer Rechtsklick oder Strg + Ziehen; der Kompass erscheint,
+  // zwei Finger drehen, am Computer Ziehen mit rechter Maustaste oder Strg; der Kompass erscheint,
   // sobald die Karte nicht mehr nach Norden zeigt, und richtet sie per Tipp wieder aus.
   const ROTATE_START = 12; // Grad: erst ab dieser Drehung der Finger dreht die Karte mit
   const NORTH_SNAP = 7; // Grad: so nah an Norden rastet die Karte beim Loslassen ein
+  const TURN_RADIUS = 120; // px: liegen die Finger enger, zählt ihre Drehung anteilig weniger
+  // Fehlt das Plugin (z. B. nach git pull ohne npm install), läuft die Karte ohne Drehen weiter.
+  const CAN_ROTATE = !!(L.Map.TouchGestures && L.Map.prototype.setBearing);
 
   const wrap180 = (deg) => ((((deg + 180) % 360) + 360) % 360) - 180;
 
   // Drehung der Karte in Grad, -180 bis 180 (positiv: im Uhrzeigersinn gedreht).
   App.bearing = function () {
-    return App.map ? wrap180(App.map.getBearing()) : 0;
+    return App.map && CAN_ROTATE ? wrap180(App.map.getBearing()) : 0;
   };
 
   // Ein Versatz auf dem Bildschirm (px) als Versatz in der Karte, die gedreht sein kann.
@@ -56,7 +59,8 @@
   App.resetNorth = function () {
     const map = App.map;
     const angle = Math.abs(App.bearing());
-    if (!angle) return;
+    // Halten gerade Finger oder Maus die Karte, drehen sie weiter; dann nichts tun.
+    if (!angle || map.touchGestures._gesture || App.mouseRotating) return;
     if (App.prefersReducedMotion()) map.setBearing(0);
     else map.setBearing(0, { animate: true, duration: 0.25 + (0.25 * angle) / 180, easeLinearity: 0.35 });
   };
@@ -74,9 +78,14 @@
   // - Die Stelle zwischen den Fingern bleibt unter den Fingern (auch gedreht).
   // - Leaflet hängt ans Loslassen sonst immer eine 250-ms-Animation, in der die Karte keine
   //   Eingaben annimmt. Liegt der Zoom im erlaubten Bereich, ist sie überflüssig.
-  const startGesture = L.Map.TouchGestures.prototype._onTouchStart;
+  // - Liegen die Finger eng beieinander (Zoomen heraus), ändert schon ein kleiner Versatz
+  //   ihren Winkel stark. Bis zum Einsetzen zählt die Drehung deshalb nach Abstand gewichtet,
+  //   und beim kräftigen Zoomen liegt die Schwelle höher.
+  // - Danach dreht jede Bewegung die Karte um ihren Anteil weiter (nicht absolut), so springt
+  //   nichts, falls zwischendurch etwas anderes die Karte gedreht hat.
+  const startGesture = CAN_ROTATE && L.Map.TouchGestures.prototype._onTouchStart;
   const fingerAngle = (a, b) => (Math.atan2(a.clientY - b.clientY, a.clientX - b.clientX) * 180) / Math.PI;
-  L.Map.TouchGestures.include({
+  if (CAN_ROTATE) L.Map.TouchGestures.include({
     _onTouchStart(e) {
       const idle = !this._gesture;
       startGesture.call(this, e);
@@ -84,7 +93,6 @@
       this._turn = 0;
       this._turning = false;
       this._lastAngle = fingerAngle(e.touches[0], e.touches[1]);
-      this._startBearing = this._map.getBearing();
     },
 
     _onTouchMove(e) {
@@ -97,15 +105,17 @@
       let turned = false;
       if (this._rotating) {
         const angle = fingerAngle(e.touches[0], e.touches[1]);
-        this._turn += wrap180(angle - this._lastAngle);
+        const step = wrap180(angle - this._lastAngle);
         this._lastAngle = angle;
-        if (!this._turning && Math.abs(this._turn) >= ROTATE_START) {
-          this._turning = true;
-          this._turnFrom = Math.sign(this._turn) * ROTATE_START;
-        }
         if (this._turning) {
-          map.setBearing(this._startBearing + this._turn - this._turnFrom);
+          if (step) map.setBearing(map.getBearing() + step);
           turned = true;
+        } else {
+          const dist = p1.distanceTo(p2);
+          this._turn += step * Math.min(1, dist / TURN_RADIUS);
+          // Wer deutlich zoomt, will meist nicht drehen: bis doppelte Schwelle bei Faktor 2.
+          const zoomed = Math.min(2, Math.max(dist / this._startDist, this._startDist / dist));
+          if (Math.abs(this._turn) >= ROTATE_START * zoomed) this._turning = turned = true;
         }
       }
       if (!this._zooming) return;
@@ -197,7 +207,7 @@
       bounceAtZoomLimits: true,
     }).setView(center, zoom);
     if (!reduced) stopWheelZoom = enableSmoothWheelZoom(map);
-    enableMouseRotate(map);
+    if (CAN_ROTATE) enableMouseRotate(map);
 
     L.control
       .attribution({ position: "bottomleft", prefix: '<a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet</a>' })
@@ -424,7 +434,7 @@
     return () => halt(true);
   }
 
-  // Drehen mit der Maus: Rechtsklick oder Strg + Ziehen (wie in anderen Karten-Apps).
+  // Drehen mit der Maus: Ziehen mit rechter Maustaste oder Strg + linker (wie in anderen Karten-Apps).
   // Weit weg von der Mitte folgt die Karte dem Zeiger wie eine Drehscheibe; nahe der Mitte
   // dreht waagerechtes Ziehen. Das Kontextmenü des Browsers erscheint auf der Karte nicht.
   function enableMouseRotate(map) {
@@ -442,10 +452,8 @@
         if (last || outside(e.target) || !(e.button === 2 || (e.button === 0 && e.ctrlKey))) return;
         e.preventDefault();
         e.stopPropagation(); // sonst verschiebt Leaflet die Karte
-        App.cancelFlight();
-        if (stopWheelZoom) stopWheelZoom();
-        map._stop();
-        map._stopPitchBearingAnimation();
+        // Laufende Flüge und Zooms hält erst die erste echte Drehung an (siehe onMove):
+        // Ein bloßer Rechtsklick lässt sie weiterlaufen.
         last = { x: e.clientX, y: e.clientY };
         travel = 0;
         pending = 0;
@@ -484,8 +492,28 @@
       travel += Math.hypot(e.clientX - last.x, e.clientY - last.y);
       last = { x: e.clientX, y: e.clientY };
       if (travel < 3) return;
+      if (!App.mouseRotating) {
+        App.mouseRotating = true;
+        App.cancelFlight();
+        if (stopWheelZoom) stopWheelZoom();
+        map._stop();
+        map._stopPitchBearingAnimation();
+      }
       pending += step;
       if (frame === null) frame = requestAnimationFrame(apply);
+    }
+
+    function blockContextMenu() {
+      const block = (ev) => {
+        ev.preventDefault();
+        done();
+      };
+      const done = () => {
+        document.removeEventListener("contextmenu", block, true);
+        clearTimeout(timer);
+      };
+      const timer = setTimeout(done, 400);
+      document.addEventListener("contextmenu", block, true);
     }
 
     function apply() {
@@ -504,7 +532,10 @@
       const turned = travel >= 3;
       swallowClick = turned && !!e && e.type === "mouseup" && e.button === 0;
       if (swallowClick) setTimeout(() => (swallowClick = false), 0);
+      // Windows öffnet das Kontextmenü erst beim Loslassen – wo auch immer das geschieht.
+      if (turned && e && e.type === "mouseup" && e.button === 2) blockContextMenu();
       last = null;
+      App.mouseRotating = false;
       if (turned) settleBearing(map);
     }
   }

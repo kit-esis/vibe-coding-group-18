@@ -30,7 +30,7 @@ Startdaten an (`lib/seed.js`). Sie lassen sich in der App bearbeiten oder lösch
 - **Drehen:** Plugin [leaflet-rotate](https://github.com/Raruto/leaflet-rotate) (GPL-3.0,
   ebenfalls lokal aus `node_modules`). Auf dem Smartphone mit zwei Fingern – die Karte dreht
   erst ab 12° Fingerdrehung mit, damit sie beim reinen Zoomen gerade bleibt –, am Computer mit
-  Rechtsklick oder Strg + Ziehen. Bis 7° vor Norden rastet sie beim Loslassen ein. Ist die
+  Ziehen mit gedrückter rechter Maustaste oder mit Strg + linker Maustaste. Bis 7° vor Norden rastet sie beim Loslassen ein. Ist die
   Karte gedreht, erscheint ein Kompass; ein Tipp darauf richtet sie wieder nach Norden aus.
 - **Adressen:** OpenStreetMap Nominatim · **Routen:** OSRM auf `routing.openstreetmap.de`
 - **Daten:** `data/db.json`; liegt im Container im Docker-Volume `/app/data` und übersteht Neustarts

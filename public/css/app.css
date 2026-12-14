@@ -1012,6 +1012,10 @@ body.tour-editing .poi-marker:not(.poi-marker-temp) { cursor: copy; opacity: 1; 
   pointer-events: none;
   transition: opacity 150ms ease-out, transform 150ms ease-out, visibility 0s 150ms;
 }
+/* Niedrige Fenster (Handy quer): Über den Knöpfen ist kein Platz, der Kompass steht links daneben. */
+@media (min-width: 641px) and (max-height: 380px) {
+  .compass { top: 0; bottom: auto; right: calc(100% + 10px); }
+}
 .compass-dial { width: 30px; height: 30px; overflow: visible; }
 .compass-ring { fill: none; stroke: rgba(60, 60, 67, 0.28); stroke-width: 1.5; stroke-dasharray: 1.5 3.2; }
 .compass-tip { fill: #ff3b30; }

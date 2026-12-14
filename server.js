@@ -48,6 +48,30 @@ function safeJson(value) {
   return JSON.stringify(value).replace(/</g, "\\u003c");
 }
 
+// Web-App-Manifest: Damit lässt sich die StadtApp zum Home-Bildschirm hinzufügen und
+// startet von dort als eigene App im Vollbild, ohne die Leisten des Browsers.
+app.get("/manifest.webmanifest", (req, res) => {
+  res.type("application/manifest+json").send(
+    JSON.stringify({
+      name: `StadtApp ${config.city.name}`,
+      short_name: "StadtApp",
+      description: `Orte, Routen und Touren in ${config.city.name}`,
+      lang: "de",
+      start_url: "./",
+      scope: "./",
+      display: "standalone",
+      orientation: "any",
+      background_color: "#f4f2ee",
+      theme_color: "#f4f2ee",
+      icons: [
+        { src: "icons/icon-192.png", sizes: "192x192", type: "image/png" },
+        { src: "icons/icon-512.png", sizes: "512x512", type: "image/png" },
+        { src: "icons/icon-maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+      ],
+    })
+  );
+});
+
 app.get("/", (req, res) => {
   res.render("index", {
     city: config.city,

@@ -2,7 +2,7 @@
 (function () {
   const { escapeHtml } = App;
   const STORAGE_KEY = "stadtapp.hiddenCategories";
-  const FALLBACK = { id: "sonstiges", name: "Sonstiges", color: "#64748b", icon: "📍" };
+  const FALLBACK = { id: "sonstiges", name: "Sonstiges", color: "#8E8E93", icon: "📍", symbol: "map-pin" };
   let hidden = new Set(JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]"));
 
   const categories = (App.categories = {
@@ -10,14 +10,18 @@
       // Marker-Aussehen und Infofenster der POIs um die Kategorie erweitern.
       App.pois.style = (poi) => {
         const cat = poi.category ? categories.get(poi.category) : null;
-        return cat ? { color: cat.color, icon: cat.icon } : { color: "#f59e0b", icon: "" };
+        // Ohne Kategorie (z. B. beim Anlegen): blauer Marker mit Plus.
+        return cat ? { color: cat.color, symbol: cat.symbol } : { color: "#007AFF", symbol: "plus" };
       };
       App.pois.popupBadge = (poi) => categories.badge(poi.category);
       App.pois.filters.push((poi) => !hidden.has(poi.category));
       App.pois.fillFormExtras = (form, poi) => {
-        form.elements.category.value = poi ? poi.category : "";
+        form.querySelectorAll('input[name="category"]').forEach((r) => (r.checked = Boolean(poi) && r.value === poi.category));
       };
-      App.pois.readFormExtras = (form) => ({ category: form.elements.category.value });
+      App.pois.readFormExtras = (form) => {
+        const checked = form.querySelector('input[name="category"]:checked');
+        return { category: checked ? checked.value : "" };
+      };
       App.pois.validateFormExtras = (body) => (body.category ? null : "Bitte wähle eine Kategorie aus.");
 
       App.on("categories:loaded", () => {
@@ -41,12 +45,13 @@
 
     badge(id) {
       const cat = categories.get(id);
-      return `<span class="cat-badge" style="--cat-color:${escapeHtml(cat.color)}"><span aria-hidden="true">${cat.icon}</span> ${escapeHtml(cat.name)}</span>`;
+      return `<span class="cat-badge" style="--cat-color:${escapeHtml(cat.color)}">${App.icon(cat.symbol)}${escapeHtml(cat.name)}</span>`;
     },
 
+    // Farbiger Kreis mit weißem Symbol (wie App-Icons in den iOS-Einstellungen).
     iconHtml(id, size = "") {
       const cat = categories.get(id);
-      return `<span class="cat-icon ${size}" style="--cat-color:${escapeHtml(cat.color)}" title="${escapeHtml(cat.name)}" aria-hidden="true">${cat.icon}</span>`;
+      return `<span class="cat-icon ${size}" style="--cat-color:${escapeHtml(cat.color)}" title="${escapeHtml(cat.name)}" aria-hidden="true">${App.icon(cat.symbol)}</span>`;
     },
 
     isHidden(id) {
@@ -62,14 +67,18 @@
     },
   });
 
+  // Kategorie-Auswahl im Formular als Raster aus Chips (Radio-Buttons).
   function renderSelect() {
-    const select = document.getElementById("poi-category");
-    select.innerHTML =
-      `<option value="" disabled>Kategorie wählen …</option>` +
-      categories
-        .all()
-        .map((c) => `<option value="${escapeHtml(c.id)}">${c.icon}  ${escapeHtml(c.name)}</option>`)
-        .join("");
+    document.getElementById("poi-category").innerHTML = categories
+      .all()
+      .map(
+        (c) => `<label class="category-chip" style="--cat-color:${escapeHtml(c.color)}">
+          <input type="radio" name="category" value="${escapeHtml(c.id)}">
+          ${categories.iconHtml(c.id, "small")}
+          <span class="category-chip-name">${escapeHtml(c.name)}</span>
+        </label>`
+      )
+      .join("");
   }
 
   function renderFilter() {
@@ -82,10 +91,11 @@
         (c) => `
         <li>
           <label class="filter-item">
-            <input type="checkbox" value="${escapeHtml(c.id)}" ${hidden.has(c.id) ? "" : "checked"}>
-            ${categories.iconHtml(c.id)}
+            ${categories.iconHtml(c.id, "small")}
             <span class="filter-name">${escapeHtml(c.name)}</span>
             <span class="filter-count">${counts[c.id] || 0}</span>
+            <input type="checkbox" class="switch" role="switch" value="${escapeHtml(c.id)}" ${hidden.has(c.id) ? "" : "checked"}
+                   aria-label="${escapeHtml(c.name)} anzeigen">
           </label>
         </li>`
       )

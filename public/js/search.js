@@ -29,6 +29,8 @@
       input = document.getElementById("search-input");
       resultsEl = document.getElementById("search-results");
       clearBtn = document.getElementById("search-clear");
+      // Auf schmalen Bildschirmen reicht der Platz nur für einen kurzen Platzhalter.
+      if (window.matchMedia("(max-width: 640px)").matches) input.placeholder = "Suchen";
 
       input.addEventListener("input", () => search.setQuery(input.value));
       input.addEventListener("focus", () => {
@@ -57,7 +59,7 @@
 
       search.registerPlaceAction({
         id: "create-poi",
-        label: "＋ Hier POI anlegen",
+        label: `${App.icon("plus")}<span>Hier POI anlegen</span>`,
         order: 60,
         handler: (place) => {
           App.map.closePopup();
@@ -126,28 +128,31 @@
       const map = App.map;
       if (placeMarker) placeMarker.remove();
       currentPlace = place;
+      // Rote Stecknadel wie in Apple Karten.
       placeMarker = L.marker([place.lat, place.lng], {
         icon: L.divIcon({
-          className: "poi-marker place-marker",
-          html: '<div class="pin" style="--pin-color:#111827"><span class="pin-icon"></span></div>',
-          iconSize: [32, 40],
-          iconAnchor: [16, 39],
-          popupAnchor: [0, -36],
+          className: "poi-marker place-marker is-selected",
+          html: `<div class="pin" style="--pin-color:#FF3B30"><span class="pin-head">${App.icon("map-pin")}</span></div>`,
+          iconSize: [34, 42],
+          iconAnchor: [17, 42],
+          popupAnchor: [0, -40],
         }),
         title: place.name,
+        zIndexOffset: 600,
       }).addTo(map);
 
       const buttons = placeActions
-        .map((a) => `<button type="button" class="btn btn-sm ${a.className || ""}" data-place-action="${a.id}">${a.label}</button>`)
+        .map((a) => `<button type="button" class="action-btn ${a.className || ""}" data-place-action="${a.id}">${a.label}</button>`)
         .join("");
       placeMarker.bindPopup(
         `<article class="poi-popup">
+          <span class="cat-badge cat-badge-neutral">${App.icon("map-pin")}Adresse</span>
           <h3 class="poi-title">${escapeHtml(place.name)}</h3>
-          ${place.address ? `<p class="poi-place-address">📍 ${escapeHtml(place.address)}</p>` : ""}
+          ${place.address ? `<p class="poi-desc">${escapeHtml(place.address)}</p>` : ""}
           <p class="poi-hint">Hier gibt es noch keinen POI. Möchtest du einen anlegen?</p>
           <div class="popup-actions">${buttons}</div>
         </article>`,
-        { maxWidth: 300, minWidth: 220, autoPanPadding: [40, 60] }
+        { maxWidth: 320, minWidth: 320, offset: [0, 0], autoPanPaddingTopLeft: [40, 90], autoPanPaddingBottomRight: [40, 100], className: "poi-popup-wrapper" }
       );
       placeMarker.on("popupclose", () => {
         // Marker verschwindet, sobald das Infofenster geschlossen wird.
@@ -160,7 +165,8 @@
       });
 
       const marker = placeMarker;
-      App.flyTo([place.lat, place.lng], 17, () => marker === placeMarker && marker.openPopup());
+      const offsetY = Math.round(Math.min(160, map.getSize().y * 0.16));
+      App.flyTo([place.lat, place.lng], 17, () => marker === placeMarker && marker.openPopup(), { offsetY });
     },
   });
 
@@ -217,7 +223,7 @@
         .map((place, j) => {
           const i = poiMatches.length + j;
           return `<div class="search-item" role="option" data-index="${i}" id="search-item-${i}">
-            <span class="place-icon" aria-hidden="true">📌</span>
+            <span class="cat-icon small place-icon" aria-hidden="true">${App.icon("map-pin")}</span>
             <div class="search-text">
               <div class="search-title">${escapeHtml(place.name)}</div>
               <div class="search-sub">${escapeHtml(place.address)}</div>

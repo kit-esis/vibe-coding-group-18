@@ -1,148 +1,198 @@
+<% const icon = (name, cls = "") => `<svg class="i ${cls}" aria-hidden="true"><use href="#i-${name}"/></svg>`; -%>
 <!doctype html>
 <html lang="de">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#ffffff">
+  <meta name="theme-color" content="#f2f2f7">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <title>StadtApp <%= city.name %></title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📍</text></svg>">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><defs><linearGradient id='g' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='%23409CFF'/><stop offset='1' stop-color='%230062E0'/></linearGradient></defs><rect width='64' height='64' rx='15' fill='url(%23g)'/><path d='M32 13a14 14 0 0 0-14 14c0 10.5 14 24 14 24s14-13.5 14-24a14 14 0 0 0-14-14Z' fill='white'/><circle cx='32' cy='27' r='5' fill='%23007AFF'/></svg>">
+  <link rel="preload" href="/vendor/inter/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/vendor/leaflet/leaflet.css">
   <link rel="stylesheet" href="/css/app.css?v=<%= version %>">
 </head>
 <body>
+  <%- iconSprite %>
+
   <header class="navbar">
-    <a class="brand" href="/" title="StadtApp <%= city.name %>">
-      <svg class="brand-logo" viewBox="0 0 24 24" aria-hidden="true">
-        <path d="M12 2a7 7 0 0 0-7 7c0 5.25 7 13 7 13s7-7.75 7-13a7 7 0 0 0-7-7Zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5Z"/>
-      </svg>
-      <span class="brand-name"><%= city.name %></span>
-      <span class="count-badge" id="poi-count" title="Anzahl der Orte">0</span>
-    </a>
-    <div class="search" id="search" role="search">
-      <span class="search-icon" aria-hidden="true">🔍</span>
-      <input type="search" id="search-input" placeholder="Orte & Adressen suchen …" autocomplete="off"
-             role="combobox" aria-label="Orte und Adressen suchen" aria-controls="search-results" aria-expanded="false" aria-autocomplete="list">
-      <button type="button" class="icon-btn search-clear" id="search-clear" aria-label="Suche leeren" hidden>✕</button>
-      <div class="search-results" id="search-results" role="listbox" hidden></div>
+    <div class="nav-lead">
+      <a class="brand glass" href="/" title="StadtApp <%= city.name %>">
+        <span class="app-icon" aria-hidden="true"><%- icon("map-pin") %></span>
+        <span class="brand-name"><%= city.name %></span>
+        <span class="count-badge" id="poi-count" title="Anzahl der Orte">0</span>
+      </a>
+      <div class="search glass" id="search" role="search">
+        <%- icon("search", "search-icon") %>
+        <input type="search" id="search-input" placeholder="Orte & Adressen suchen" autocomplete="off" enterkeyhint="search"
+               role="combobox" aria-label="Orte und Adressen suchen" aria-controls="search-results" aria-expanded="false" aria-autocomplete="list">
+        <button type="button" class="search-clear" id="search-clear" aria-label="Suche leeren" hidden><%- icon("x") %></button>
+        <div class="search-results glass-panel" id="search-results" role="listbox" hidden></div>
+      </div>
     </div>
-    <div class="nav-actions" id="nav-actions">
-      <div class="dropdown" id="filter-dropdown">
-        <button type="button" class="btn" id="btn-filter" aria-haspopup="true" aria-expanded="false" title="Kategorien ein- und ausblenden">
-          <span aria-hidden="true">🏷️</span><span class="btn-label">Filter</span><span class="filter-dot" id="filter-dot" hidden></span>
+
+    <nav class="nav-actions" id="nav-actions" aria-label="Funktionen">
+      <div class="toolbar glass">
+        <button type="button" class="tool-btn" id="btn-list" aria-controls="list-panel" aria-expanded="false" title="Alle Orte als Liste anzeigen">
+          <%- icon("list") %><span class="btn-label">Liste</span>
         </button>
-        <div class="dropdown-panel filter-panel" id="filter-panel" hidden>
-          <div class="dropdown-header">
-            <strong>Kategorien</strong>
-            <span class="dropdown-links">
-              <button type="button" class="text-btn" id="filter-all">Alle</button> ·
-              <button type="button" class="text-btn" id="filter-none">Keine</button>
-            </span>
+        <button type="button" class="tool-btn" id="btn-tours" aria-controls="tour-panel" aria-expanded="false" title="Touren ansehen und erstellen">
+          <%- icon("route") %><span class="btn-label">Touren</span>
+        </button>
+        <div class="dropdown" id="filter-dropdown">
+          <button type="button" class="tool-btn" id="btn-filter" aria-haspopup="true" aria-expanded="false" title="Kategorien ein- und ausblenden">
+            <%- icon("list-filter") %><span class="btn-label">Filter</span><span class="filter-dot" id="filter-dot" hidden></span>
+          </button>
+          <div class="dropdown-panel filter-panel glass-panel" id="filter-panel" hidden>
+            <div class="sheet-grabber" aria-hidden="true"></div>
+            <div class="dropdown-header">
+              <strong>Kategorien</strong>
+              <span class="dropdown-links">
+                <button type="button" class="text-btn" id="filter-all">Alle</button>
+                <button type="button" class="text-btn" id="filter-none">Keine</button>
+              </span>
+            </div>
+            <ul class="filter-list" id="filter-list"></ul>
           </div>
-          <ul class="filter-list" id="filter-list"></ul>
         </div>
       </div>
-      <button type="button" class="btn" id="btn-list" aria-controls="list-panel" aria-expanded="false" title="Alle Orte als Liste anzeigen">
-        <span aria-hidden="true">📋</span><span class="btn-label">Liste</span>
+      <button type="button" class="btn-new" id="btn-new-poi" title="Neuen Ort auf der Karte anlegen">
+        <%- icon("plus") %><span class="btn-label">Neuer POI</span>
       </button>
-      <button type="button" class="btn" id="btn-tours" aria-controls="tour-panel" aria-expanded="false" title="Touren ansehen und erstellen">
-        <span aria-hidden="true">🗺️</span><span class="btn-label">Touren</span>
-      </button>
-      <button type="button" class="btn btn-primary" id="btn-new-poi" title="Neuen Ort auf der Karte anlegen">
-        <span aria-hidden="true">＋</span><span class="btn-label">Neuer POI</span>
-      </button>
-    </div>
+    </nav>
   </header>
 
   <main class="app-main">
     <div id="map" aria-label="Karte von <%= city.name %>"></div>
 
-    <section class="route-panel" id="route-panel" aria-label="Route" hidden>
+    <div class="map-controls" id="map-controls">
+      <div class="control-group glass">
+        <button type="button" class="control-btn" id="btn-map-style" aria-haspopup="true" aria-expanded="false" aria-controls="style-panel" title="Kartenstil" aria-label="Kartenstil wählen"><%- icon("layers") %></button>
+        <span class="control-sep" aria-hidden="true"></span>
+        <button type="button" class="control-btn" id="btn-locate" title="Mein Standort" aria-label="Meinen Standort zeigen"><%- icon("navigation") %></button>
+      </div>
+      <div class="control-group glass zoom-group">
+        <button type="button" class="control-btn" id="zoom-in" title="Hineinzoomen" aria-label="Hineinzoomen"><%- icon("plus") %></button>
+        <span class="control-sep" aria-hidden="true"></span>
+        <button type="button" class="control-btn" id="zoom-out" title="Herauszoomen" aria-label="Herauszoomen"><%- icon("minus") %></button>
+      </div>
+      <div class="style-panel glass-panel" id="style-panel" role="dialog" aria-label="Kartenstil" hidden>
+        <div class="style-panel-header">
+          <strong>Karte</strong>
+          <button type="button" class="close-btn" id="style-close" aria-label="Schließen"><%- icon("x") %></button>
+        </div>
+        <div class="style-options" id="style-options" role="radiogroup" aria-label="Kartenstil"></div>
+      </div>
+    </div>
+
+    <section class="route-panel glass-panel" id="route-panel" aria-label="Route" hidden>
       <div class="route-header">
-        <span aria-hidden="true">🧭</span>
+        <span class="route-badge" aria-hidden="true"><%- icon("navigation") %></span>
         <strong class="route-title" id="route-title">Route</strong>
-        <button type="button" class="icon-btn" id="route-close" aria-label="Route ausblenden" title="Route ausblenden">✕</button>
+        <button type="button" class="close-btn" id="route-close" aria-label="Route ausblenden" title="Route ausblenden"><%- icon("x") %></button>
       </div>
       <div class="mode-tabs" id="route-modes" role="radiogroup" aria-label="Fortbewegung"></div>
       <div class="route-info" id="route-info" aria-live="polite"></div>
     </section>
 
-    <aside class="side-panel side-right" id="tour-panel" aria-label="Touren" hidden>
+    <aside class="side-panel side-right glass-panel" id="tour-panel" aria-label="Touren" hidden>
+      <div class="sheet-grabber" aria-hidden="true"></div>
       <div class="panel-header">
-        <h2><span aria-hidden="true">🗺️</span> Touren</h2>
-        <button type="button" class="icon-btn" id="tour-close" aria-label="Touren schließen">✕</button>
+        <h2>Touren</h2>
+        <button type="button" class="close-btn" id="tour-close" aria-label="Touren schließen"><%- icon("x") %></button>
       </div>
       <div class="tour-body" id="tour-body"></div>
     </aside>
 
-    <aside class="side-panel side-left" id="list-panel" aria-label="Liste der Orte" hidden>
+    <aside class="side-panel side-left glass-panel" id="list-panel" aria-label="Liste der Orte" hidden>
+      <div class="sheet-grabber" aria-hidden="true"></div>
       <div class="panel-header">
-        <h2><span aria-hidden="true">📋</span> Orte</h2>
-        <button type="button" class="icon-btn" id="list-close" aria-label="Liste schließen">✕</button>
+        <h2>Orte</h2>
+        <button type="button" class="close-btn" id="list-close" aria-label="Liste schließen"><%- icon("x") %></button>
       </div>
       <div class="list-chip" id="list-query" hidden>
-        <span>🔍 Suche: „<span id="list-query-text"></span>“</span>
-        <button type="button" class="icon-btn" id="list-query-clear" aria-label="Suche aufheben">✕</button>
+        <%- icon("search") %>
+        <span class="list-chip-text">„<span id="list-query-text"></span>“</span>
+        <button type="button" class="list-chip-clear" id="list-query-clear" aria-label="Suche aufheben"><%- icon("x") %></button>
       </div>
       <p class="list-summary" id="list-summary"></p>
       <ul class="poi-list" id="poi-list"></ul>
     </aside>
-    <div class="map-hint" id="pick-hint" hidden>
+
+    <div class="map-hint glass" id="pick-hint" hidden>
+      <span class="map-hint-icon" aria-hidden="true"><%- icon("mouse-pointer-click") %></span>
       <span id="pick-hint-text">Klicke auf die Karte, um die Position des neuen Orts zu wählen.</span>
-      <button type="button" class="link-btn" id="pick-cancel">Abbrechen</button>
+      <button type="button" class="text-btn" id="pick-cancel">Abbrechen</button>
     </div>
   </main>
 
-  <!-- Formular für neue und bestehende POIs -->
-  <dialog class="dialog" id="poi-dialog" aria-labelledby="poi-dialog-title">
+  <!-- Formular für neue und bestehende POIs (iOS-Sheet) -->
+  <dialog class="dialog sheet" id="poi-dialog" aria-labelledby="poi-dialog-title">
     <form id="poi-form" novalidate>
-      <div class="dialog-header">
-        <h2 id="poi-dialog-title">Neuer Point of Interest</h2>
-        <button type="button" class="icon-btn" data-close aria-label="Schließen">✕</button>
+      <div class="sheet-header">
+        <button type="button" class="text-btn" data-close>Abbrechen</button>
+        <h2 id="poi-dialog-title">Neuer POI</h2>
+        <button type="submit" class="text-btn text-btn-strong" id="poi-submit">Speichern</button>
       </div>
-      <div class="dialog-body">
-        <label class="field">
-          <span class="field-label">Titel <span class="required">*</span></span>
-          <input name="title" maxlength="120" required placeholder="z. B. Schloss Karlsruhe" autocomplete="off">
-        </label>
-        <label class="field">
-          <span class="field-label">Kategorie <span class="required">*</span></span>
-          <select name="category" id="poi-category" required></select>
-        </label>
-        <label class="field">
-          <span class="field-label">Beschreibung</span>
-          <textarea name="description" rows="5" maxlength="4000" placeholder="Was macht diesen Ort besonders?"></textarea>
-        </label>
-        <div class="field">
-          <label class="field-label" for="poi-address">Adresse</label>
-          <div class="input-group">
-            <input id="poi-address" name="address" maxlength="300" placeholder="Straße Hausnummer, PLZ Ort" autocomplete="off">
-            <button type="button" class="icon-btn" id="poi-address-refresh" title="Adresse aus der Kartenposition neu ermitteln" aria-label="Adresse neu ermitteln">↻</button>
-          </div>
-          <small class="field-hint" id="poi-coords"></small>
+      <div class="sheet-body">
+        <div class="group">
+          <label class="group-row">
+            <span class="sr-only">Titel</span>
+            <input name="title" class="row-input row-input-title" maxlength="120" required placeholder="Titel, z. B. Schloss Karlsruhe" autocomplete="off">
+          </label>
         </div>
-        <label class="field">
-          <span class="field-label">Autor:in</span>
-          <input name="author" maxlength="80" placeholder="Dein Name" autocomplete="name">
-        </label>
+
+        <fieldset class="group-section">
+          <legend class="group-label">Kategorie</legend>
+          <div class="category-grid" id="poi-category" role="radiogroup" aria-label="Kategorie"></div>
+        </fieldset>
+
+        <div class="group-section">
+          <label class="group-label" for="poi-description">Beschreibung</label>
+          <div class="group">
+            <textarea id="poi-description" name="description" class="row-input" rows="4" maxlength="4000" placeholder="Was macht diesen Ort besonders?"></textarea>
+          </div>
+        </div>
+
+        <div class="group-section">
+          <label class="group-label" for="poi-address">Adresse</label>
+          <div class="group">
+            <div class="group-row">
+              <%- icon("map-pin", "row-icon") %>
+              <input id="poi-address" name="address" class="row-input" maxlength="300" placeholder="Straße Hausnummer, PLZ Ort" autocomplete="off">
+              <button type="button" class="row-btn" id="poi-address-refresh" title="Adresse aus der Kartenposition neu ermitteln" aria-label="Adresse neu ermitteln"><%- icon("rotate-cw") %></button>
+            </div>
+          </div>
+          <small class="group-footer" id="poi-coords"></small>
+        </div>
+
+        <div class="group-section">
+          <label class="group-label" for="poi-author">Autor:in</label>
+          <div class="group">
+            <div class="group-row">
+              <%- icon("user", "row-icon") %>
+              <input id="poi-author" name="author" class="row-input" maxlength="80" placeholder="Dein Name" autocomplete="name">
+            </div>
+          </div>
+        </div>
+
         <p class="form-meta" id="poi-meta"></p>
         <p class="form-error" id="poi-error" role="alert" hidden></p>
-      </div>
-      <div class="dialog-actions">
-        <button type="button" class="btn" data-close>Abbrechen</button>
-        <button type="submit" class="btn btn-primary" id="poi-submit">Speichern</button>
       </div>
     </form>
   </dialog>
 
-  <!-- Sicherheitsabfrage -->
-  <dialog class="dialog dialog-small" id="confirm-dialog">
+  <!-- Sicherheitsabfrage (iOS-Alert) -->
+  <dialog class="dialog alert" id="confirm-dialog">
     <form method="dialog">
-      <div class="dialog-body">
+      <div class="alert-body">
+        <p class="alert-title">Bist du sicher?</p>
         <p class="confirm-message" id="confirm-message"></p>
       </div>
-      <div class="dialog-actions">
-        <button class="btn" value="cancel">Abbrechen</button>
-        <button class="btn btn-danger" value="ok" id="confirm-ok">Löschen</button>
+      <div class="alert-actions">
+        <button class="alert-btn" value="cancel">Abbrechen</button>
+        <button class="alert-btn alert-btn-danger" value="ok" id="confirm-ok">Löschen</button>
       </div>
     </form>
   </dialog>

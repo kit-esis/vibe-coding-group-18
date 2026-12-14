@@ -24,6 +24,11 @@
       return root.querySelector(selector);
     },
 
+    // SVG-Icon aus dem Sprite (siehe lib/icons.js), z. B. App.icon("map-pin").
+    icon(name, className = "") {
+      return `<svg class="i ${className}" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+    },
+
     escapeHtml(value) {
       return String(value ?? "")
         .replace(/&/g, "&amp;")
@@ -78,8 +83,9 @@
     },
 
     // Sicherheitsabfrage als eigenes Fenster. Liefert ein Promise<boolean>.
-    confirm(message, { okLabel = "Löschen" } = {}) {
+    confirm(message, { okLabel = "Löschen", title = "Wirklich löschen?" } = {}) {
       const dialog = document.getElementById("confirm-dialog");
+      dialog.querySelector(".alert-title").textContent = title;
       document.getElementById("confirm-message").textContent = message;
       document.getElementById("confirm-ok").textContent = okLabel;
       dialog.returnValue = "";
@@ -98,7 +104,7 @@
       return `${count} ${count === 1 ? one : many}`;
     },
 
-    // Hinweis unten am Bildschirm. Der Timer pausiert, solange der Tab nicht sichtbar ist,
+    // Hinweis oben am Bildschirm (wie ein iOS-Banner). Der Timer pausiert, solange der Tab nicht sichtbar ist,
     // damit keine Meldung ungelesen verschwindet.
     toast(message, type = "info", timeout = 3500) {
       const container = document.getElementById("toasts");
@@ -106,7 +112,9 @@
       const el = document.createElement("div");
       el.className = `toast toast-${type}`;
       el.setAttribute("role", type === "error" ? "alert" : "status");
-      el.textContent = message;
+      const iconName = { success: "circle-check", error: "circle-alert" }[type] || "info";
+      el.innerHTML = `<span class="toast-icon">${App.icon(iconName)}</span><span class="toast-text"></span>`;
+      el.querySelector(".toast-text").textContent = message;
       container.appendChild(el);
 
       let remaining = timeout;

@@ -71,6 +71,7 @@
                   <span class="poi-list-title">${escapeHtml(poi.title)}</span>
                   <span class="poi-list-sub">${escapeHtml(cat.name)}${poi.address ? " · " + escapeHtml(poi.address) : ""}</span>
                 </span>
+                ${App.icon("chevron-right", "chevron")}
               </button>
             </li>`;
           })

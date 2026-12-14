@@ -6,6 +6,7 @@ const createApi = require("./lib/api");
 const { createSeed } = require("./lib/seed");
 const { migrateCategories } = require("./lib/categories");
 const { cleanTourStops } = require("./lib/validate");
+const icons = require("./lib/icons");
 
 // Touren-Liste anlegen und Verweise auf nicht mehr existierende Orte entfernen.
 function migrateTours(data) {
@@ -34,6 +35,11 @@ app.use(
   "/vendor/leaflet",
   express.static(path.join(__dirname, "node_modules", "leaflet", "dist"))
 );
+// Schrift Inter als Ersatz für Geräte ohne Apples Systemschrift (SF Pro).
+app.use(
+  "/vendor/inter",
+  express.static(path.join(__dirname, "node_modules", "@fontsource-variable", "inter", "files"), { maxAge: "30d" })
+);
 
 app.use("/api", createApi(store));
 
@@ -45,7 +51,8 @@ function safeJson(value) {
 app.get("/", (req, res) => {
   res.render("index", {
     city: config.city,
-    clientConfig: safeJson({ city: config.city }),
+    clientConfig: safeJson({ city: config.city, mapStyle: config.mapStyle }),
+    iconSprite: icons.sprite,
     version: process.env.BUILD_VERSION || "dev",
   });
 });

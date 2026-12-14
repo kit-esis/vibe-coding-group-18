@@ -69,6 +69,7 @@
       panel.hidden = !open;
       button.classList.toggle("active", open);
       button.setAttribute("aria-expanded", String(open));
+      document.body.classList.toggle("tours-open", open);
       update();
     },
   });
@@ -79,8 +80,7 @@
   }
 
   function modeLabel(modeId) {
-    const m = App.osrm.mode(modeId);
-    return `${m.icon} ${m.label}`;
+    return App.osrm.mode(modeId).label;
   }
 
   function currentTourData() {
@@ -181,7 +181,9 @@
   }
 
   async function deleteTour(tour) {
-    const ok = await App.confirm(`Möchtest du die Tour „${tour.name}“ wirklich löschen? Die Orte selbst bleiben erhalten.`);
+    const ok = await App.confirm(`Die Tour „${tour.name}“ wird gelöscht. Die Orte selbst bleiben erhalten.`, {
+      title: "Tour löschen?",
+    });
     if (!ok) return;
     try {
       await App.api("DELETE", `/api/tours/${encodeURIComponent(tour.id)}`);
@@ -276,11 +278,8 @@
     }
     const prefix = route.fallback ? "ca. " : "";
     return `
-      <div class="route-stats">
-        <span title="Gesamtentfernung">📏 ${prefix}${App.formatDistance(route.distance)}</span>
-        <span title="Geschätzte Dauer">⏱️ ${prefix}${App.formatDuration(route.duration)}</span>
-      </div>
-      ${route.fallback ? `<p class="route-note">⚠️ ${escapeHtml(route.error)} Angezeigt wird die Luftlinie.</p>` : ""}`;
+      ${App.routeStatsHtml(route.distance, route.duration, prefix)}
+      ${route.fallback ? `<p class="route-note">${App.icon("circle-alert")}<span>${escapeHtml(route.error)} Angezeigt wird die Luftlinie.</span></p>` : ""}`;
   }
 
   function renderList() {
@@ -292,11 +291,12 @@
             const path = stops.length ? `${stops[0].title} → ${stops[stops.length - 1].title}` : "keine Stopps";
             return `<li>
               <button type="button" class="tour-list-item" data-tour-action="open" data-id="${escapeHtml(tour.id)}">
-                <span class="tour-list-icon" aria-hidden="true">${App.osrm.mode(tour.mode).icon}</span>
+                <span class="tour-list-icon" aria-hidden="true">${App.icon(App.osrm.mode(tour.mode).symbol)}</span>
                 <span class="tour-list-text">
                   <span class="tour-list-title">${escapeHtml(tour.name)}</span>
                   <span class="tour-list-sub">${App.plural(stops.length, "Stopp", "Stopps")} · ${escapeHtml(path)}</span>
                 </span>
+                ${App.icon("chevron-right", "chevron")}
               </button>
             </li>`;
           })
@@ -308,7 +308,7 @@
         <ul class="tour-list">${items}</ul>
       </div>
       <div class="tour-footer">
-        <button type="button" class="btn btn-primary btn-block" data-tour-action="new">＋ Neue Tour</button>
+        <button type="button" class="btn btn-primary btn-block btn-lg" data-tour-action="new">${App.icon("plus")}<span>Neue Tour</span></button>
       </div>`;
   }
 
@@ -320,13 +320,14 @@
         const leg = legs[i];
         const legHtml =
           leg && i < stops.length - 1
-            ? `<li class="tour-leg" aria-hidden="true">↓ ${route.fallback ? "ca. " : ""}${App.formatDistance(leg.distance)} · ${App.formatDuration(leg.duration)}</li>`
+            ? `<li class="tour-leg" aria-hidden="true">${route.fallback ? "ca. " : ""}${App.formatDistance(leg.distance)} · ${App.formatDuration(leg.duration)}</li>`
             : "";
         return `<li>
             <button type="button" class="tour-stop" data-tour-action="focus-stop" data-id="${escapeHtml(poi.id)}">
               <span class="tour-num">${i + 1}</span>
               ${App.categories.iconHtml(poi.category, "small")}
               <span class="tour-stop-title">${escapeHtml(poi.title)}</span>
+              ${App.icon("chevron-right", "chevron")}
             </button>
           </li>${legHtml}`;
       })
@@ -334,18 +335,17 @@
 
     return `
       <div class="tour-scroll">
-        <button type="button" class="text-btn tour-back" data-tour-action="back">← Alle Touren</button>
+        <button type="button" class="text-btn tour-back" data-tour-action="back">${App.icon("chevron-left")}<span>Alle Touren</span></button>
         <h3 class="tour-name">${escapeHtml(tour.name)}</h3>
-        <p class="tour-mode-line">Empfohlen: ${modeLabel(tour.mode)} · ${App.plural(stops.length, "Stopp", "Stopps")}</p>
+        <p class="tour-mode-line">${App.icon(App.osrm.mode(tour.mode).symbol)}<span>Empfohlen: ${modeLabel(tour.mode)} · ${App.plural(stops.length, "Stopp", "Stopps")}</span></p>
         <div class="tour-totals" id="tour-totals">${totalsHtml(tour.poiIds)}</div>
         ${stops.length < 2 ? `<p class="tour-warning">Diese Tour hat nur noch ${stops.length} Ort${stops.length === 1 ? "" : "e"}, weil Orte gelöscht wurden. Bearbeite sie, um neue Stopps hinzuzufügen.</p>` : ""}
         <ol class="tour-stops">${items}</ol>
       </div>
       <div class="tour-footer">
-        <button type="button" class="btn btn-sm" data-tour-action="route-start" ${stops.length ? "" : "disabled"}>🧭 Route zum Start</button>
-        <span class="spacer"></span>
-        <button type="button" class="btn btn-sm" data-tour-action="edit">Bearbeiten</button>
-        <button type="button" class="btn btn-sm btn-danger-ghost" data-tour-action="delete">Löschen</button>
+        <button type="button" class="action-btn action-primary" data-tour-action="route-start" ${stops.length ? "" : "disabled"}>${App.icon("navigation")}<span>Route zum Start</span></button>
+        <button type="button" class="action-btn" data-tour-action="edit">${App.icon("pencil")}<span>Bearbeiten</span></button>
+        <button type="button" class="action-btn action-danger" data-tour-action="delete">${App.icon("trash-2")}<span>Löschen</span></button>
       </div>`;
   }
 
@@ -353,7 +353,7 @@
     const stops = draft.poiIds.map((id) => App.pois.get(id)).filter(Boolean);
     const modes = App.osrm.MODES.map(
       (m) => `<button type="button" class="mode-tab ${m.id === draft.mode ? "active" : ""}" role="radio"
-        aria-checked="${m.id === draft.mode}" data-tour-action="mode" data-mode="${m.id}"><span aria-hidden="true">${m.icon}</span> ${m.label}</button>`
+        aria-checked="${m.id === draft.mode}" data-tour-action="mode" data-mode="${m.id}">${App.icon(m.symbol)}<span>${m.label}</span></button>`
     ).join("");
 
     const items = stops.length
@@ -363,9 +363,9 @@
               <span class="tour-num">${i + 1}</span>
               <span class="tour-stop-title">${escapeHtml(poi.title)}</span>
               <span class="stop-buttons">
-                <button type="button" class="icon-btn" data-tour-action="up" data-index="${i}" aria-label="Nach oben" title="Nach oben" ${i === 0 ? "disabled" : ""}>↑</button>
-                <button type="button" class="icon-btn" data-tour-action="down" data-index="${i}" aria-label="Nach unten" title="Nach unten" ${i === stops.length - 1 ? "disabled" : ""}>↓</button>
-                <button type="button" class="icon-btn" data-tour-action="remove" data-index="${i}" aria-label="Entfernen" title="Entfernen">✕</button>
+                <button type="button" class="icon-btn" data-tour-action="up" data-index="${i}" aria-label="Nach oben" title="Nach oben" ${i === 0 ? "disabled" : ""}>${App.icon("chevron-up")}</button>
+                <button type="button" class="icon-btn" data-tour-action="down" data-index="${i}" aria-label="Nach unten" title="Nach unten" ${i === stops.length - 1 ? "disabled" : ""}>${App.icon("chevron-down")}</button>
+                <button type="button" class="icon-btn icon-btn-danger" data-tour-action="remove" data-index="${i}" aria-label="Entfernen" title="Entfernen">${App.icon("minus")}</button>
               </span>
             </li>`
           )
@@ -375,24 +375,26 @@
     return `
       <div class="tour-scroll">
         <h3 class="tour-edit-title">${draft.id ? "Tour bearbeiten" : "Neue Tour"}</h3>
-        <label class="field">
-          <span class="field-label">Name <span class="required">*</span></span>
-          <input id="tour-name" maxlength="100" placeholder="z. B. Mein Lieblingsspaziergang" value="${escapeHtml(draft.name)}" autocomplete="off">
-        </label>
-        <div class="field">
-          <span class="field-label">Empfohlene Fortbewegung</span>
+        <div class="group-section">
+          <label class="group-label" for="tour-name">Name</label>
+          <div class="group">
+            <input id="tour-name" class="row-input" maxlength="100" placeholder="z. B. Mein Lieblingsspaziergang" value="${escapeHtml(draft.name)}" autocomplete="off">
+          </div>
+        </div>
+        <div class="group-section">
+          <span class="group-label">Empfohlene Fortbewegung</span>
           <div class="mode-tabs" role="radiogroup" aria-label="Fortbewegung"
                style="--n:${App.osrm.MODES.length};--i:${Math.max(0, App.osrm.MODES.findIndex((m) => m.id === draft.mode))}">${modes}</div>
         </div>
-        <div class="tour-hint">👆 Klicke nacheinander auf Marker in der Karte oder auf Einträge in der Orte-Liste, um sie als Stopps hinzuzufügen.</div>
-        <ol class="tour-stops">${items}</ol>
+        <div class="tour-hint">${App.icon("mouse-pointer-click")}<span>Tippe nacheinander auf Marker in der Karte oder auf Einträge in der Orte-Liste, um sie als Stopps hinzuzufügen.</span></div>
+        <span class="group-label">Stopps</span>
+        <ol class="tour-stops tour-stops-edit">${items}</ol>
         <div class="tour-totals" id="tour-totals">${totalsHtml(draft.poiIds)}</div>
         <p class="form-error" role="alert" ${editError ? "" : "hidden"}>${escapeHtml(editError)}</p>
       </div>
-      <div class="tour-footer">
-        <span class="spacer"></span>
-        <button type="button" class="btn" data-tour-action="cancel">Abbrechen</button>
-        <button type="button" class="btn btn-primary" data-tour-action="save">Speichern</button>
+      <div class="tour-footer tour-footer-split">
+        <button type="button" class="btn btn-lg" data-tour-action="cancel">Abbrechen</button>
+        <button type="button" class="btn btn-primary btn-lg" data-tour-action="save">Speichern</button>
       </div>`;
   }
 
@@ -505,14 +507,7 @@
     document.body.classList.add("tour-active");
 
     if (route && route.latlngs) {
-      L.polyline(route.latlngs, { color: "#ffffff", weight: 8, opacity: 0.9, interactive: false }).addTo(layer);
-      L.polyline(route.latlngs, {
-        color: "#2563eb",
-        weight: 5,
-        opacity: 0.9,
-        interactive: false,
-        dashArray: route.fallback ? "8 10" : null,
-      }).addTo(layer);
+      App.routeLines(route.latlngs, { dashed: route.fallback }).forEach((line) => line.addTo(layer));
     }
 
     stops.forEach((poi, i) => {
@@ -520,8 +515,8 @@
         icon: L.divIcon({
           className: "tour-stop-marker",
           html: `<span class="tour-num">${i + 1}</span>`,
-          iconSize: [22, 22],
-          iconAnchor: [-3, 47],
+          iconSize: [20, 20],
+          iconAnchor: [-5, 49],
         }),
         zIndexOffset: 1000 + i,
         title: `${i + 1}. ${poi.title}`,

@@ -40,7 +40,10 @@
       });
 
       map.on("popupclose", (e) => {
-        if (e.popup && e.popup.options.poiId === openPoiId) openPoiId = null;
+        if (e.popup && e.popup.options.poiId === openPoiId) {
+          openPoiId = null;
+          markSelected(null);
+        }
       });
 
       App.on("pois:changed", () => {
@@ -59,17 +62,19 @@
 
     // Farbe und Symbol eines Markers (wird später durch die Kategorien ersetzt).
     style() {
-      return { color: "#2563eb", icon: "" };
+      return { color: "#007AFF", symbol: "map-pin" };
     },
 
+    // Runder Marker mit weißem Symbol und kleiner Spitze, darunter optional der Name.
     markerIcon(poi, extraClass = "") {
-      const { color, icon } = pois.style(poi);
+      const { color, symbol } = pois.style(poi);
+      const label = poi.title ? `<span class="pin-label">${escapeHtml(poi.title)}</span>` : "";
       return L.divIcon({
         className: `poi-marker ${extraClass}`,
-        html: `<div class="pin" style="--pin-color:${escapeHtml(color)}"><span class="pin-icon">${escapeHtml(icon)}</span></div>`,
-        iconSize: [32, 40],
-        iconAnchor: [16, 39],
-        popupAnchor: [0, -36],
+        html: `<div class="pin" style="--pin-color:${escapeHtml(color)}"><span class="pin-head">${App.icon(symbol || "map-pin")}</span></div>${label}`,
+        iconSize: [34, 42],
+        iconAnchor: [17, 42],
+        popupAnchor: [0, -40],
       });
     },
 
@@ -91,6 +96,7 @@
         marker.addTo(layer);
         markers.set(poi.id, marker);
       }
+      markSelected(openPoiId);
       // Ein offenes Infofenster aktualisieren bzw. schließen.
       if (openPoiId) {
         const poi = pois.get(openPoiId);
@@ -107,16 +113,20 @@
 
     popupHtml(poi) {
       const meta = [];
-      if (poi.address) meta.push(`<li><span aria-hidden="true">📍</span> ${escapeHtml(poi.address)}</li>`);
-      if (poi.author) meta.push(`<li><span aria-hidden="true">✍️</span> ${escapeHtml(poi.author)}</li>`);
-      if (poi.createdAt) meta.push(`<li><span aria-hidden="true">🕒</span> Angelegt am ${App.formatDate(poi.createdAt)}</li>`);
-      if (poi.updatedAt) meta.push(`<li><span aria-hidden="true">✏️</span> Bearbeitet am ${App.formatDate(poi.updatedAt)}</li>`);
+      if (poi.address) meta.push(`<li>${App.icon("map-pin")}<span>${escapeHtml(poi.address)}</span></li>`);
+      if (poi.author) meta.push(`<li>${App.icon("user")}<span>${escapeHtml(poi.author)}</span></li>`);
+      const date = poi.updatedAt
+        ? `Bearbeitet am ${App.formatDate(poi.updatedAt)}`
+        : poi.createdAt
+          ? `Angelegt am ${App.formatDate(poi.createdAt)}`
+          : "";
+      if (date) meta.push(`<li>${App.icon("clock")}<span>${date}</span></li>`);
 
       const buttons = actions
         .filter((a) => !a.when || a.when(poi))
         .map(
           (a) =>
-            `<button type="button" class="btn btn-sm ${a.className || ""}" data-poi-action="${a.id}" data-poi-id="${escapeHtml(poi.id)}">${a.label}</button>`
+            `<button type="button" class="action-btn ${a.className || ""}" data-poi-action="${a.id}" data-poi-id="${escapeHtml(poi.id)}">${a.label}</button>`
         )
         .join("");
 
@@ -136,13 +146,17 @@
       const latlng = L.latLng(poi.lat, poi.lng);
       const show = () => {
         openPoiId = poi.id;
-        L.popup({ maxWidth: 320, minWidth: 240, offset: [0, -34], autoPanPadding: [40, 60], poiId: poi.id, className: "poi-popup-wrapper" })
+        markSelected(poi.id);
+        L.popup({ maxWidth: 320, minWidth: 320, offset: [0, -40], autoPanPaddingTopLeft: [40, 90], autoPanPaddingBottomRight: [40, 100], poiId: poi.id, className: "poi-popup-wrapper" })
           .setLatLng(latlng)
           .setContent(pois.popupHtml(poi))
           .openOn(map);
       };
       if (fly) {
-        App.flyTo(latlng, 16, show);
+        // Der Ort landet im unteren Teil der Karte, das Infofenster hat darüber Platz.
+        const height = map.getSize().y;
+        const share = window.matchMedia("(max-width: 640px)").matches ? 0.3 : 0.24;
+        App.flyTo(latlng, 16, show, { offsetY: Math.round(Math.min(240, height * share)) });
       } else {
         show();
       }
@@ -194,11 +208,11 @@
       form.elements.author.value = poi ? poi.author || "" : localStorage.getItem("stadtapp.author") || "";
       if (pois.fillFormExtras) pois.fillFormExtras(form, poi);
 
-      document.getElementById("poi-dialog-title").textContent = mode === "edit" ? "Ort bearbeiten" : "Neuer Point of Interest";
-      document.getElementById("poi-coords").textContent = `🌐 ${formState.lat.toFixed(5)}, ${formState.lng.toFixed(5)}`;
+      document.getElementById("poi-dialog-title").textContent = mode === "edit" ? "Ort bearbeiten" : "Neuer POI";
+      document.getElementById("poi-coords").textContent = coordsText();
       const meta = [];
-      if (poi && poi.createdAt) meta.push(`🕒 Angelegt am ${App.formatDate(poi.createdAt)}`);
-      if (poi && poi.updatedAt) meta.push(`✏️ Bearbeitet am ${App.formatDate(poi.updatedAt)}`);
+      if (poi && poi.createdAt) meta.push(`Angelegt am ${App.formatDate(poi.createdAt)}`);
+      if (poi && poi.updatedAt) meta.push(`Bearbeitet am ${App.formatDate(poi.updatedAt)}`);
       document.getElementById("poi-meta").textContent = meta.join("  ·  ");
 
       if (mode === "create") {
@@ -210,11 +224,14 @@
       }
 
       dialog.showModal();
-      form.elements.title.focus();
+      // Auf Touch-Geräten würde die Tastatur sofort das halbe Formular verdecken.
+      if (!window.matchMedia("(pointer: coarse)").matches) form.elements.title.focus();
     },
 
     async remove(poi) {
-      const ok = await App.confirm(`Möchtest du „${poi.title}“ wirklich löschen? Das kann nicht rückgängig gemacht werden.`);
+      const ok = await App.confirm(`„${poi.title}“ wird dauerhaft gelöscht. Das kann nicht rückgängig gemacht werden.`, {
+        title: "Ort löschen?",
+      });
       if (!ok) return;
       try {
         await App.api("DELETE", `/api/pois/${encodeURIComponent(poi.id)}`);
@@ -229,6 +246,19 @@
     },
   });
 
+  function coordsText() {
+    return formState ? `Position: ${formState.lat.toFixed(5)}, ${formState.lng.toFixed(5)}` : "";
+  }
+
+  // Hebt den Marker des geöffneten Orts hervor.
+  function markSelected(id) {
+    markers.forEach((marker, poiId) => {
+      const el = marker.getElement();
+      if (el) el.classList.toggle("is-selected", poiId === id);
+      marker.setZIndexOffset(poiId === id ? 500 : 0);
+    });
+  }
+
   function onPickClick(e) {
     const callback = pickCallback;
     pois.cancelPick();
@@ -236,8 +266,19 @@
   }
 
   function registerBuiltinActions() {
-    pois.registerAction({ id: "edit", label: "Bearbeiten", order: 80, handler: (poi) => pois.openForm({ mode: "edit", poi }) });
-    pois.registerAction({ id: "delete", label: "Löschen", order: 90, className: "btn-danger-ghost", handler: (poi) => pois.remove(poi) });
+    pois.registerAction({
+      id: "edit",
+      label: `${App.icon("pencil")}<span>Bearbeiten</span>`,
+      order: 80,
+      handler: (poi) => pois.openForm({ mode: "edit", poi }),
+    });
+    pois.registerAction({
+      id: "delete",
+      label: `${App.icon("trash-2")}<span>Löschen</span>`,
+      order: 90,
+      className: "action-danger",
+      handler: (poi) => pois.remove(poi),
+    });
   }
 
   function showError(message) {
@@ -255,7 +296,7 @@
     const input = document.getElementById("poi-address");
     const button = document.getElementById("poi-address-refresh");
     const hint = document.getElementById("poi-coords");
-    const coords = `🌐 ${formState.lat.toFixed(5)}, ${formState.lng.toFixed(5)}`;
+    const coords = coordsText();
 
     if (reverseController) reverseController.abort();
     reverseController = new AbortController();

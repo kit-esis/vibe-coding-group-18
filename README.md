@@ -8,7 +8,7 @@ sich dorthin navigieren.
 
 | Aufgabe | Funktion | Wo im Code |
 | --- | --- | --- |
-| 1 Landkarte | Leaflet-Karte mit OpenStreetMap, zentriert auf Karlsruhe | `public/js/map.js` |
+| 1 Landkarte | Leaflet-Karte mit OpenStreetMap-Daten, zentriert auf Karlsruhe; drei Kartenstile, Standort-Taste, Zoom | `public/js/map.js` |
 | 2 Points of Interest | „Neuer POI“ → Stelle auf der Karte wählen → Formular (Titel, Beschreibung, Adresse per Nominatim, Autor:in); Bearbeiten, Löschen mit Sicherheitsabfrage | `public/js/pois.js`, `lib/api.js` |
 | 3 Kategorien & Filter | 10 Kategorien mit Farbe und Icon, Filter-Button in der Navigationsleiste | `lib/categories.js`, `public/js/categories.js` |
 | 4 Liste & Suche | Seitenleiste mit allen Orten; Suche mit Treffern „Meine Orte“ und „Adressen“ (Nominatim) | `public/js/list.js`, `public/js/search.js` |
@@ -22,9 +22,26 @@ Startdaten an (`lib/seed.js`). Sie lassen sich in der App bearbeiten oder lösch
 
 - **Server:** Node.js, Express, EJS (`server.js`, `lib/`)
 - **Browser:** HTML, CSS, JavaScript ohne Build-Schritt (`views/`, `public/`)
-- **Karte:** Leaflet (wird lokal aus `node_modules` ausgeliefert) + OpenStreetMap-Kacheln
+- **Karte:** Leaflet (wird lokal aus `node_modules` ausgeliefert). Alle Kartenstile zeigen
+  OpenStreetMap-Daten: „Modern“ (CARTO Voyager, Standard), „Hell“ (CARTO Positron) und
+  „Klassisch“ (OpenStreetMap-Kacheln von `tile.openstreetmap.org`). Den Standard legt
+  `mapStyle` in `config.js` fest; in der App lässt er sich über die Ebenen-Taste umschalten.
 - **Adressen:** OpenStreetMap Nominatim · **Routen:** OSRM auf `routing.openstreetmap.de`
 - **Daten:** `data/db.json`; liegt im Container im Docker-Volume `/app/data` und übersteht Neustarts
+
+### Gestaltung
+
+Die Oberfläche folgt iOS bzw. Apple Karten: Die Karte füllt den ganzen Bildschirm, alle
+Bedienelemente schweben darüber als durchscheinendes Material (`backdrop-filter`).
+
+- **Farben und Maße:** iOS-Systemfarben, Schalter und Segmented Controls wie in iOS,
+  Formulare als gruppierte Zellen in einem Sheet, Sicherheitsabfrage als iOS-Alert
+- **Smartphone:** schwebende Tab-Leiste unten, Liste/Touren/Filter als Sheets darüber
+- **Icons:** [Lucide](https://lucide.dev) (ISC-Lizenz) als SVG-Sprite (`lib/icons.js`,
+  Dateien in `assets/icons`, aktualisieren mit `npm run icons`)
+- **Schrift:** Apples Systemschrift, sonst Inter (lokal ausgeliefert)
+- **Barrierefreiheit:** reduzierte Bewegung, reduzierte Transparenz und erhöhter Kontrast
+  werden berücksichtigt
 
 ### REST-API
 

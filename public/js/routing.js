@@ -3,9 +3,9 @@
   const { escapeHtml } = App;
 
   const MODES = [
-    { id: "foot", label: "Zu Fuß", icon: "🚶", profile: "routed-foot" },
-    { id: "bike", label: "Fahrrad", icon: "🚲", profile: "routed-bike" },
-    { id: "car", label: "Auto", icon: "🚗", profile: "routed-car" },
+    { id: "foot", label: "Zu Fuß", icon: "🚶", symbol: "footprints", profile: "routed-foot" },
+    { id: "bike", label: "Fahrrad", icon: "🚲", symbol: "bike", profile: "routed-bike" },
+    { id: "car", label: "Auto", icon: "🚗", symbol: "car", profile: "routed-car" },
   ];
 
   // ---------- OSRM-Anbindung (wird auch von den Touren genutzt) ----------
@@ -79,6 +79,25 @@
     });
   }
 
+  App.geo = { getPosition };
+
+  // Route wie in Apple Karten: blaue Linie mit weißem Rand.
+  App.routeLines = function (latlngs, { dashed = false } = {}) {
+    const common = { interactive: false, lineCap: "round", lineJoin: "round" };
+    return [
+      L.polyline(latlngs, { ...common, color: "#ffffff", weight: 10, opacity: 1, dashArray: dashed ? "1 14" : null }),
+      L.polyline(latlngs, { ...common, color: "#007AFF", weight: 6, opacity: 1, dashArray: dashed ? "1 14" : null }),
+    ];
+  };
+
+  // Entfernung und Dauer als zwei große Kennzahlen.
+  App.routeStatsHtml = function (distance, duration, prefix = "") {
+    return `<div class="route-stats">
+        <div class="stat"><span class="stat-label">Entfernung</span><span class="stat-value">${prefix}${App.formatDistance(distance)}</span></div>
+        <div class="stat"><span class="stat-label">Dauer</span><span class="stat-value">${prefix}${App.formatDuration(duration)}</span></div>
+      </div>`;
+  };
+
   // ---------- Route zum Ziel ----------
   let layer = null;
   let panel, info;
@@ -94,7 +113,7 @@
 
       document.getElementById("route-modes").innerHTML = MODES.map(
         (m) => `<button type="button" class="mode-tab" role="radio" data-mode="${m.id}" aria-checked="false">
-          <span aria-hidden="true">${m.icon}</span> ${m.label}</button>`
+          ${App.icon(m.symbol)}<span>${m.label}</span></button>`
       ).join("");
       document.getElementById("route-modes").addEventListener("click", (e) => {
         const btn = e.target.closest("[data-mode]");
@@ -114,14 +133,14 @@
 
       App.pois.registerAction({
         id: "route",
-        label: "🧭 Route hierher",
+        label: `${App.icon("navigation")}<span>Route hierher</span>`,
         order: 10,
         className: "btn-primary",
         handler: (poi) => routing.routeTo({ lat: poi.lat, lng: poi.lng, name: poi.title }),
       });
       App.search.registerPlaceAction({
         id: "route",
-        label: "🧭 Route hierher",
+        label: `${App.icon("navigation")}<span>Route hierher</span>`,
         order: 10,
         className: "btn-primary",
         handler: (place) => routing.routeTo({ lat: place.lat, lng: place.lng, name: place.name }),
@@ -166,7 +185,7 @@
   }
 
   function showError(message) {
-    info.innerHTML = `<div class="route-error">⚠️ ${escapeHtml(message)}</div>
+    info.innerHTML = `<div class="route-error">${App.icon("circle-alert")}<span>${escapeHtml(message)}</span></div>
       <button type="button" class="btn btn-sm" data-route-retry>Erneut versuchen</button>`;
   }
 
@@ -195,10 +214,7 @@
 
       const far = L.latLng(origin.lat, origin.lng).distanceTo(App.config.city.center) > 50000;
       info.innerHTML = `
-        <div class="route-stats">
-          <span title="Entfernung">📏 ${App.formatDistance(route.distance)}</span>
-          <span title="Geschätzte Dauer">⏱️ ${App.formatDuration(route.duration)}</span>
-        </div>
+        ${App.routeStatsHtml(route.distance, route.duration)}
         ${far ? `<p class="route-note">Hinweis: Du bist gerade weit von ${escapeHtml(App.config.city.name)} entfernt.</p>` : ""}`;
     } catch (err) {
       if (signal.aborted) return;
@@ -210,16 +226,9 @@
 
   function draw(route, from, to) {
     if (layer) layer.remove();
-    layer = L.featureGroup([
-      L.polyline(route.latlngs, { color: "#ffffff", weight: 9, opacity: 0.9, interactive: false }),
-      L.polyline(route.latlngs, { color: "#2563eb", weight: 5, opacity: 0.95, interactive: false }),
-      L.circleMarker([to.lat, to.lng], { radius: 7, color: "#ffffff", weight: 3, fillColor: "#dc2626", fillOpacity: 1, interactive: false }),
-      L.marker([from.lat, from.lng], {
-        icon: L.divIcon({ className: "me-marker", html: '<span class="me-dot"></span>', iconSize: [22, 22], iconAnchor: [11, 11] }),
-        title: "Dein Standort",
-        interactive: false,
-      }),
-    ]).addTo(App.map);
+    layer = L.featureGroup(App.routeLines(route.latlngs)).addTo(App.map);
+    L.circleMarker([to.lat, to.lng], { radius: 6, color: "#ffffff", weight: 3, fillColor: "#007AFF", fillOpacity: 1, interactive: false }).addTo(layer);
+    App.showMyPosition(from);
 
     const isMobile = window.matchMedia("(max-width: 640px)").matches;
     App.map.fitBounds(layer.getBounds(), {

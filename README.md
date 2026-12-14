@@ -40,7 +40,9 @@ Glas mit Lichtkante (`backdrop-filter`). Glas gibt es nur in dieser Ebene, nicht
 - **Bedienelemente:** iOS-26-Systemfarben, breite Schalter mit länglichem Knopf, Segmented
   Control als Kapsel, runde Glas-Tasten (Schließen, Bestätigen) in den Sheets, Alert mit
   linksbündigem Text und zwei Kapsel-Tasten
-- **Smartphone:** schwebende Tab-Leiste unten, Liste/Touren/Filter als Sheets darüber
+- **Smartphone:** schwebende Tab-Leiste unten. Liste, Touren und Filter wachsen als Sheets
+  aus der Leiste heraus, die Leiste macht solange Platz. Geschlossen wird mit dem X oder
+  indem man das Sheet am Griff bzw. an der Kopfzeile nach unten zieht (`public/js/sheets.js`)
 - **Icons:** [Lucide](https://lucide.dev) (ISC-Lizenz) als SVG-Sprite (`lib/icons.js`,
   Dateien in `assets/icons`, aktualisieren mit `npm run icons`)
 - **Schrift:** Apples Systemschrift, sonst Inter (lokal ausgeliefert)

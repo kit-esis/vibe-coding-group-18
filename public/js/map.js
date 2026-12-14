@@ -315,7 +315,26 @@
     const narrow = window.innerWidth <= 640;
     const width = Math.min(320, window.innerWidth - 24 - (narrow ? 36 : 40));
     const side = narrow ? 12 : 40;
-    return { maxWidth: width, minWidth: width, autoPanPaddingTopLeft: [side, 90], autoPanPaddingBottomRight: [side, 100] };
+    const chrome = App.chrome();
+    return {
+      maxWidth: width,
+      minWidth: width,
+      autoPanPaddingTopLeft: [side, chrome.top + 32],
+      autoPanPaddingBottomRight: [side, Math.max(100, chrome.bottom + 28)],
+    };
+  };
+
+  // Wie weit Suchleiste (oben) und Tab-Leiste (unten, nur Smartphone) in die Karte ragen,
+  // in px ab Kartenrand. Gemessen statt fest verdrahtet: In der Home-Bildschirm-App rücken
+  // beide um Statusleiste und Home-Balken nach innen.
+  App.chrome = function () {
+    const frame = App.map.getContainer().getBoundingClientRect();
+    const bar = document.querySelector(".navbar").getBoundingClientRect();
+    const dock = document.getElementById("nav-actions").getBoundingClientRect();
+    return {
+      top: Math.max(0, Math.round(bar.bottom - frame.top)),
+      bottom: window.innerWidth <= 640 ? Math.max(0, Math.round(frame.bottom - dock.top)) : 0,
+    };
   };
 
   function styleById(id) {

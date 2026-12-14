@@ -64,12 +64,16 @@
     root.classList.add("spill");
     if (runway) root.classList.add("bleed");
     if (mode === "2") root.classList.add("bleed-open");
+  }
+
+  // Im Safari-Tab wie in der Home-Bildschirm-App kann die Seite höher sein als der sichtbare
+  // Bereich (in der App, solange iOS ihn zu kurz misst). Verrutschen darf sie trotzdem nie,
+  // sonst läge die Karte nicht mehr unter den schwebenden Leisten: Sie bleibt ganz oben bzw.
+  // beim Versuch um die obere Zugabe gescrollt. Verschiebt der Browser sie (Fokus, Drehen,
+  // Zurück-Navigation), wird sie wieder ausgerichtet – nur nicht, solange die
+  // Bildschirmtastatur offen ist: Dann schiebt iOS das Eingabefeld selbst ins Sichtbare.
+  if (spill || (standalone && iphone)) {
     if ("scrollRestoration" in history) history.scrollRestoration = "manual";
-    // Die Seite selbst darf nie verrutschen, sonst läge die Karte nicht mehr unter den
-    // schwebenden Leisten: Sie bleibt ganz oben bzw. beim Versuch um die obere Zugabe
-    // gescrollt. Verschiebt der Browser sie (Fokus, Drehen, Zurück-Navigation), wird sie
-    // wieder ausgerichtet – nur nicht, solange die Bildschirmtastatur offen ist: Dann
-    // schiebt Safari das Eingabefeld selbst ins Sichtbare.
     const view = window.visualViewport;
     const keyboardOpen = () => !!view && view.height < window.innerHeight - 120;
     const pin = () => {

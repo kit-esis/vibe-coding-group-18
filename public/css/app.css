@@ -105,7 +105,8 @@ button { touch-action: manipulation; }
 }
 input, textarea, .leaflet-popup-content { -webkit-user-select: text; user-select: text; }
 html[data-map-style="modern"] { --map-land: #f4f2ee; }
-html[data-map-style="hell"] { --map-land: #f1f1f1; }
+/* „Hell“: Der Graufilter der Kacheln landet je nach Browser zwischen #e8e8e8 und #efefef. */
+html[data-map-style="hell"] { --map-land: #ececec; }
 body {
   height: 100dvh;
   overflow: hidden;
@@ -184,6 +185,17 @@ button:disabled { cursor: default; }
 html.standalone {
   position: relative;
   min-height: min(var(--screen-h, 100lvh), calc(100% + env(safe-area-inset-top, 0px)));
+}
+/* Suchleiste, Tab-Leiste, Filter-Sheet und Meldungen sind „fixed“: Sie richten sich nach dem
+   sichtbaren Bereich, die Karte dagegen nach der bildschirmhohen Seite. Solange iOS den
+   sichtbaren Bereich zu kurz misst, lägen beide um die Höhe der Statusleiste auseinander.
+   Deshalb füllt <body> hier die ganze Seite und wird (durch die transform-Angabe) selbst
+   zum Bezug für alles Feste: Karte und Leisten teilen sich von Anfang an einen Rahmen. */
+html.standalone body {
+  position: absolute;
+  inset: 0;
+  height: auto;
+  transform: translateZ(0);
 }
 /* Ob iOS Uhrzeit und Symbole dort hell oder dunkel zeichnet, hängt von der Version ab.
    Ein weicher Schleier über dem obersten Kartenrand hält beides auf der hellen Karte

@@ -210,12 +210,12 @@
       showStatus("Route wird berechnet …");
       const route = await App.osrm.route([origin, destination], mode, signal);
       if (signal.aborted) return;
-      draw(route, origin, destination);
-
       const far = L.latLng(origin.lat, origin.lng).distanceTo(App.config.city.center) > 50000;
       info.innerHTML = `
         ${App.routeStatsHtml(route.distance, route.duration)}
         ${far ? `<p class="route-note">Hinweis: Du bist gerade weit von ${escapeHtml(App.config.city.name)} entfernt.</p>` : ""}`;
+      // Erst jetzt zeichnen: Die Karte der Route hat ihre endgültige Höhe.
+      draw(route, origin, destination);
     } catch (err) {
       if (signal.aborted) return;
       if (layer) layer.remove();
@@ -231,9 +231,15 @@
     App.showMyPosition(from);
 
     const isMobile = window.matchMedia("(max-width: 640px)").matches;
+    // Die Route bleibt zwischen Suchleiste (oben, samt Platz für den Marker am Ziel) und
+    // Routen-Karte (unten) sichtbar. Auf sehr niedrigen Bildschirmen behält sie mindestens
+    // 120 px Höhe und läuft dann unter die Karte.
+    const top = App.chrome().top + 50;
+    const card = panel.offsetParent ? panel.offsetParent.clientHeight - panel.offsetTop + 16 : 60;
+    const bottom = Math.max(60, Math.min(card, App.map.getSize().y - top - 120));
     App.fitBounds(layer.getBounds(), {
-      paddingTopLeft: [isMobile ? 30 : 60, 60],
-      paddingBottomRight: [isMobile ? 30 : 60, isMobile ? 220 : 60],
+      paddingTopLeft: [isMobile ? 30 : 60, top],
+      paddingBottomRight: [isMobile ? 30 : 60, bottom],
       maxZoom: 17,
       animate: !App.prefersReducedMotion(),
     });

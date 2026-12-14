@@ -15,8 +15,8 @@ module.exports = {
       [49.09, 8.55],
     ],
   },
-  // Standard-Kartenstil: "modern" (CARTO Voyager), "hell" (CARTO Positron) oder
-  // "osm" (OpenStreetMap Standard). Alle drei zeigen OpenStreetMap-Daten;
+  // Standard-Kartenstil: "modern" (ruhigere Farben), "hell" (Graustufen) oder
+  // "osm" (Originalfarben). Alle drei nutzen die OpenStreetMap-Kacheln ohne API-Key;
   // Nutzer:innen können den Stil in der App umschalten.
   mapStyle: "modern",
 };

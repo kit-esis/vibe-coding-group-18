@@ -1,28 +1,14 @@
 // Aufgabe 1: Interaktive Leaflet-Karte mit OpenStreetMap-Daten.
 (function () {
   const OSM = '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>-Mitwirkende';
-  const CARTO = '&copy; <a href="https://carto.com/attributions" target="_blank" rel="noopener">CARTO</a>';
+  const OSM_TILES = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
 
-  // Kartenstile. Alle zeigen OpenStreetMap-Daten, nur die Darstellung unterscheidet sich.
+  // Kartenstile. Alle nutzen die frei verfügbaren OpenStreetMap-Kacheln (kein API-Key nötig);
+  // „Modern“ und „Hell“ zeichnen sie per CSS-Filter ruhiger (siehe .tiles-… in app.css).
   const STYLES = [
-    {
-      id: "modern",
-      name: "Modern",
-      url: "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png",
-      options: { subdomains: "abcd", maxZoom: 20, attribution: `${OSM} ${CARTO}` },
-    },
-    {
-      id: "hell",
-      name: "Hell",
-      url: "https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png",
-      options: { subdomains: "abcd", maxZoom: 20, attribution: `${OSM} ${CARTO}` },
-    },
-    {
-      id: "osm",
-      name: "Klassisch",
-      url: "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
-      options: { maxZoom: 19, attribution: OSM },
-    },
+    { id: "modern", name: "Modern", url: OSM_TILES, options: { maxZoom: 19, attribution: OSM } },
+    { id: "hell", name: "Hell", url: OSM_TILES, options: { maxZoom: 19, attribution: OSM } },
+    { id: "osm", name: "Klassisch", url: OSM_TILES, options: { maxZoom: 19, attribution: OSM } },
   ];
   const STORAGE_KEY = "stadtapp.mapStyle";
   const LABEL_ZOOM = 16; // ab dieser Zoomstufe stehen die Namen neben den Markern
@@ -360,7 +346,7 @@
     const x = Math.floor(((lng + 180) / 360) * n);
     const rad = (lat * Math.PI) / 180;
     const y = Math.floor(((1 - Math.log(Math.tan(rad) + 1 / Math.cos(rad)) / Math.PI) / 2) * n);
-    return style.url.replace("{s}", "a").replace("{z}", z).replace("{x}", x).replace("{y}", y).replace("{r}", "@2x");
+    return style.url.replace("{z}", z).replace("{x}", x).replace("{y}", y);
   }
 
   function renderStyleOptions() {

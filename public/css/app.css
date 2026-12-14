@@ -177,10 +177,14 @@ button:disabled { cursor: default; }
    Die Seite liegt dann über dem ganzen Bildschirm, auch hinter der Statusleiste.
    viewport.js setzt die Klasse „standalone“. */
 /* iOS misst die Seite in diesem Modus zunächst um die Höhe der Statusleiste zu kurz;
-   unten bliebe ein Streifen frei. Ist die Seite so hoch wie der Bildschirm, wächst der
-   sichtbare Bereich mit. „position: relative“ macht <html> zum Bezug für die Karte, damit
-   sie in jedem Fall bis zum unteren Rand reicht. */
-html.standalone { position: relative; min-height: min(100lvh, calc(100% + env(safe-area-inset-top, 0px))); }
+   unten bliebe ein Streifen frei. Ist die Seite so hoch wie der Bildschirm (--screen-h aus
+   viewport.js, sonst 100lvh), wächst der sichtbare Bereich mit. Die Obergrenze „100 % +
+   Statusleiste“ verhindert, dass die Seite höher wird als nötig. „position: relative“ macht
+   <html> zum Bezug für die Karte, damit sie in jedem Fall bis zum unteren Rand reicht. */
+html.standalone {
+  position: relative;
+  min-height: min(var(--screen-h, 100lvh), calc(100% + env(safe-area-inset-top, 0px)));
+}
 /* Ob iOS Uhrzeit und Symbole dort hell oder dunkel zeichnet, hängt von der Version ab.
    Ein weicher Schleier über dem obersten Kartenrand hält beides auf der hellen Karte
    lesbar. Ohne Statusleiste (Höhe 0) verschwindet er von selbst. */

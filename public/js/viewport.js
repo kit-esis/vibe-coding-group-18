@@ -28,6 +28,19 @@
   // Vom Home-Bildschirm gestartet? (navigator.standalone gibt es nur auf dem iPhone/iPad.)
   const standalone = navigator.standalone === true || matchMedia("(display-mode: standalone)").matches;
   root.classList.toggle("standalone", standalone);
+  const iphone = /iPhone|iPod/.test(navigator.userAgent);
+  if (standalone && iphone) {
+    // Auf dem iPhone füllt die App immer den ganzen Bildschirm. Dessen Höhe kommt hier aus
+    // screen.*, weil iOS in diesem Modus je nach Version auch 100lvh zu kurz meldet
+    // (screen.width/height drehen sich auf dem iPhone nicht mit). Verwendet in app.css.
+    const setScreenHeight = () => {
+      const portrait = matchMedia("(orientation: portrait)").matches;
+      const height = portrait ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height);
+      root.style.setProperty("--screen-h", `${height}px`);
+    };
+    setScreenHeight();
+    ["resize", "orientationchange"].forEach((type) => window.addEventListener(type, setScreenHeight, { passive: true }));
+  }
 
   // ---------- iPhone-Safari (Tab): Karte hinter Safaris Leisten ----------
   // Safari zeichnet hinter seinen Leisten nur gewöhnlichen Seiteninhalt, der über den
@@ -43,8 +56,7 @@
     store.set(MODE_KEY, ["0", "1", "2"].includes(wanted) ? wanted : null);
   }
   const mode = store.get(MODE_KEY);
-  const ios =
-    /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const ios = iphone || /iPad/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   const canClip = !!(window.CSS && CSS.supports && CSS.supports("overflow", "clip"));
   const spill = ios && !standalone && canClip && mode !== "0";
   const runway = spill && (mode === "1" || mode === "2");

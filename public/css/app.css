@@ -68,6 +68,12 @@
   --safe-b: env(safe-area-inset-bottom, 0px);
   --safe-l: env(safe-area-inset-left, 0px);
   --safe-r: env(safe-area-inset-right, 0px);
+  /* Abstand schwebender Leisten zum unteren Rand. Wo das iPhone unten Platz für den
+     Home-Balken meldet (34 px), rückt die Leiste wie in iOS etwas in diesen Bereich hinein. */
+  --dock-bottom: max(var(--gap), calc(var(--safe-b) - 10px));
+  /* Landfarbe des Kartenstils: Hintergrund von Seite und Karte. Safari färbt damit auch die
+     Bereiche hinter seinen eigenen Leisten – die Ränder wirken wie ein Teil der Karte. */
+  --map-land: #f2efe9;
   --panel-top: calc(var(--safe-t) + var(--gap) * 2 + var(--bar));
 
   /* Easing nach Emil Kowalski: kräftige Kurven statt der schwachen CSS-Standards */
@@ -98,10 +104,12 @@ button { touch-action: manipulation; }
   -webkit-touch-callout: none;
 }
 input, textarea, .leaflet-popup-content { -webkit-user-select: text; user-select: text; }
+html[data-map-style="modern"] { --map-land: #f4f2ee; }
+html[data-map-style="hell"] { --map-land: #f1f1f1; }
 body {
   height: 100dvh;
   overflow: hidden;
-  background: #f2efe9;
+  background-color: var(--map-land);
   font-size: 15px;
   letter-spacing: -0.01em;
 }
@@ -156,12 +164,76 @@ button:disabled { cursor: default; }
 }
 
 /* ---------- Karte ---------- */
-.app-main { position: fixed; inset: 0; }
-#map { position: absolute; inset: 0; background: #f2efe9; }
+/* Die Karte füllt die Seite als normaler Seiteninhalt (absolute), nicht als fest stehende
+   Ebene (fixed): iOS-Safari schneidet feste Ebenen an seinen Leisten ab und legt eine
+   Farbfläche darüber. Die Seite scrollt nicht, das Ergebnis ist sonst dasselbe. */
+.app-main { position: absolute; inset: 0; background-color: var(--map-land); }
 /* Hintergrund in der Landfarbe des Kartenstils: Noch nicht geladene Kacheln fallen kaum auf. */
-#map[data-map-style="modern"] { background: #f4f2ee; }
-#map[data-map-style="hell"] { background: #f1f1f1; }
-.leaflet-container { font: inherit; background: #f2efe9; }
+#map { position: absolute; inset: 0; background-color: var(--map-land); }
+.leaflet-container { font: inherit; background-color: var(--map-land); }
+
+/* ---------- Home-Bildschirm-App (iPhone: Teilen → „Zum Home-Bildschirm“) ----------
+   Die Seite liegt dann über dem ganzen Bildschirm, auch hinter der Statusleiste.
+   viewport.js setzt die Klasse „standalone“. */
+/* iOS misst die Seite in diesem Modus zunächst um die Höhe der Statusleiste zu kurz;
+   unten bliebe ein Streifen frei. Ist die Seite so hoch wie der Bildschirm, wächst der
+   sichtbare Bereich mit. „position: relative“ macht <html> zum Bezug für die Karte, damit
+   sie in jedem Fall bis zum unteren Rand reicht. */
+html.standalone { position: relative; min-height: min(100lvh, calc(100% + env(safe-area-inset-top, 0px))); }
+/* Ob iOS Uhrzeit und Symbole dort hell oder dunkel zeichnet, hängt von der Version ab.
+   Ein weicher Schleier über dem obersten Kartenrand hält beides auf der hellen Karte
+   lesbar. Ohne Statusleiste (Höhe 0) verschwindet er von selbst. */
+.status-scrim { display: none; }
+html.standalone .status-scrim {
+  display: block;
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 900;
+  height: calc(var(--safe-t) * 1.5);
+  background: linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 0.4) 0%,
+    rgba(0, 0, 0, 0.34) 32%,
+    rgba(0, 0, 0, 0.17) 64%,
+    rgba(0, 0, 0, 0.05) 87%,
+    rgba(0, 0, 0, 0) 100%
+  );
+  pointer-events: none;
+}
+
+/* ---------- Versuch „randlos“ für iPhone-Safari (nur mit ?randlos=1, siehe viewport.js) ----------
+   Safari zeigt hinter Uhrzeit und Adressleiste nur gewöhnlichen Seiteninhalt, der dorthin
+   gescrollt ist. Die Seite wird deshalb oben und unten um --bleed höher als der sichtbare
+   Bereich und bleibt um genau diesen Betrag gescrollt; die Kartenkacheln dürfen über den
+   Kartenrahmen hinaus in diese Zonen ragen. Für Leaflet bleibt der Rahmen der sichtbare
+   Bereich – Mittelpunkt, Ränder und Infofenster rechnen wie bisher. */
+html.bleed { --bleed: 200px; height: auto; }
+html.bleed body { position: relative; height: calc(100dvh + 2 * var(--bleed)); overflow: visible; }
+html.bleed .app-main { inset: auto; top: var(--bleed); left: 0; right: 0; height: 100dvh; overflow-x: clip; }
+/* Nach oben und unten dürfen die Kacheln überstehen, seitlich nicht (sonst würde die Seite breiter). */
+html.bleed #map { overflow: visible; }
+/* Variante 2: Seite nicht gesperrt (zwei Erfahrungsberichte widersprechen sich hier) */
+html.bleed-open { overflow: visible; }
+
+/* Diagnose (?debug=1): Messwerte des Geräts zum Abfotografieren */
+.viewport-debug {
+  position: absolute;
+  top: 50%;
+  left: 12px;
+  z-index: 5000;
+  max-width: calc(100% - 24px);
+  margin: 0;
+  padding: 10px 12px;
+  transform: translateY(-50%);
+  border-radius: 14px;
+  background: rgba(0, 0, 0, 0.82);
+  color: #fff;
+  font: 11px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace;
+  white-space: pre-wrap;
+  pointer-events: none;
+}
 .leaflet-container a { color: var(--blue); }
 /* Der klassische OSM-Stil ist sehr bunt: etwas ruhiger darstellen. Der Filter liegt auf
    den einzelnen Kacheln (einmal beim Zeichnen), nicht auf der ganzen Ebene – sonst müsste
@@ -1576,7 +1648,7 @@ textarea.row-input { display: block; padding: 14px 20px; line-height: 1.4; resiz
     --gap: 10px;
     --bar: 48px;
     --tabbar: 62px;
-    --chrome-bottom: calc(var(--safe-b) + var(--gap) * 2 + var(--tabbar));
+    --chrome-bottom: calc(var(--dock-bottom) + var(--gap) + var(--tabbar));
     /* Sheets: Dauer für Öffnen und Schließen, Mitwandern des Inhalts und der Zuschnitt,
        der genau der Kapsel der Tab-Leiste entspricht (10 px eingerückt, rechts daneben
        10 px Abstand und der runde Plus-Knopf). */
@@ -1599,7 +1671,7 @@ textarea.row-input { display: block; padding: 14px 20px; line-height: 1.4; resiz
     position: fixed;
     left: calc(var(--gap) + var(--safe-l) + 10px);
     right: calc(var(--gap) + var(--safe-r) + 10px);
-    bottom: calc(var(--safe-b) + var(--gap));
+    bottom: var(--dock-bottom);
     gap: 10px;
   }
   .toolbar {
@@ -1684,7 +1756,7 @@ textarea.row-input { display: block; padding: 14px 20px; line-height: 1.4; resiz
     top: auto;
     left: calc(var(--gap) + var(--safe-l));
     right: calc(var(--gap) + var(--safe-r));
-    bottom: calc(var(--safe-b) + var(--gap));
+    bottom: var(--dock-bottom);
     width: auto;
     border-radius: 38px;
     --panel-shift: 0px;

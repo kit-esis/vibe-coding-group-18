@@ -75,6 +75,7 @@ app.get("/manifest.webmanifest", (req, res) => {
 app.get("/", (req, res) => {
   res.render("index", {
     city: config.city,
+    mapStyle: config.mapStyle,
     clientConfig: safeJson({ city: config.city, mapStyle: config.mapStyle }),
     iconSprite: icons.sprite,
     version: process.env.BUILD_VERSION || "dev",

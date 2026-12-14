@@ -106,6 +106,16 @@
 
     App.map = map;
 
+    // Ändert der Kartenrahmen seine Größe, ohne dass das Fenster es meldet (die
+    // Home-Bildschirm-App wächst kurz nach dem Start auf die volle Höhe), zieht die Karte nach.
+    if ("ResizeObserver" in window) {
+      new ResizeObserver(() => {
+        const box = map.getContainer();
+        const size = map.getSize();
+        if (box.clientWidth !== size.x || box.clientHeight !== size.y) map.invalidateSize({ debounceMoveend: true });
+      }).observe(map.getContainer());
+    }
+
     const saved = localStorage.getItem(STORAGE_KEY);
     setStyle(STYLES.some((s) => s.id === saved) ? saved : App.config.mapStyle);
 
@@ -335,6 +345,8 @@
     }
     styleId = style.id;
     App.map.getContainer().dataset.mapStyle = style.id;
+    // Auch an <html>: Daran hängt die Hintergrundfarbe der Seite (Landfarbe des Stils).
+    document.documentElement.dataset.mapStyle = style.id;
     renderStyleOptions();
   }
 

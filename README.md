@@ -47,6 +47,20 @@ Glas mit Lichtkante (`backdrop-filter`). Glas gibt es nur in dieser Ebene, nicht
 - **Barrierefreiheit:** reduzierte Bewegung, reduzierte Transparenz und erhöhter Kontrast
   werden berücksichtigt
 
+### Vollbild auf dem iPhone
+
+- **Als App vom Home-Bildschirm** (Safari: Teilen → „Zum Home-Bildschirm“): Die Karte füllt
+  den ganzen Bildschirm, auch hinter Uhrzeit und Akkuanzeige (`black-translucent`,
+  `viewport-fit=cover`, Web-App-Manifest). Ein bereits vorhandenes Symbol muss dafür einmal
+  gelöscht und neu hinzugefügt werden – iOS merkt sich die Einstellung beim Hinzufügen.
+- **Im Safari-Tab** zeichnet Safari hinter seinen eigenen Leisten nur die Seitenfarbe. Sie
+  entspricht der Landfarbe des gewählten Kartenstils, die Streifen fallen so kaum auf.
+- **Versuch „randlos“:** `?randlos=1` (Variante `?randlos=2`, aus mit `?randlos=0`) legt die
+  Karte im Safari-Tab als gescrollten Seiteninhalt hinter die Leisten. Auf echten Geräten
+  noch nicht bestätigt, deshalb nicht voreingestellt.
+- **Diagnose:** `?debug=1` blendet die Messwerte des Geräts ein (Fenstergröße, sichere
+  Ränder, Modus).
+
 ### REST-API
 
 | Methode | Pfad | Beschreibung |

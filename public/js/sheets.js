@@ -16,6 +16,8 @@
 
   // Nach oben gibt das Sheet nur zäh nach: je weiter gezogen, desto weniger Bewegung.
   const rubber = (distance) => 46 * (1 - 1 / (distance / 140 + 1));
+  // Umkehrung: aus der gezeigten Lage zurück auf die gezogene Strecke (für das Nachgreifen).
+  const unrubber = (shown) => (140 * Math.min(shown, 45)) / (46 - Math.min(shown, 45));
 
   // Doppeltipp-Schutz: Ein Sheet erscheint genau dort, wo eben noch die Tab-Leiste war (und
   // umgekehrt). Der zweite Tipp eines Doppeltipps träfe sonst das, was gerade erst
@@ -79,9 +81,10 @@
         "keydown",
         (e) => {
           if (e.key !== "Escape" || !mobile.matches || e.isComposing) return;
-          // Escape gilt immer dem Obersten: Ein offener Dialog, die Positionswahl auf der
-          // Karte oder ein Eingabefeld (Suche, Tourname) gehen vor.
-          if (document.querySelector("dialog[open]") || document.body.classList.contains("picking")) return;
+          // Escape gilt immer dem Obersten: Ein offener Dialog, das Kartenstil-Menü, die
+          // Positionswahl auf der Karte oder ein Eingabefeld (Suche, Tourname) gehen vor.
+          if (document.querySelector("dialog[open], .style-panel:not([hidden])")) return;
+          if (document.body.classList.contains("picking")) return;
           if (e.target instanceof Element && e.target.closest("input, textarea, select, [contenteditable]")) return;
           const open = topmost && !topmost.hidden ? topmost : openSheets()[0];
           if (open) sheets.close(open);
@@ -122,8 +125,9 @@
 
     const target = opened[opened.length - 1];
     if (target) {
-      const fromBar = active && active.closest("#nav-actions") && !target.contains(active);
-      if (fromBar || from) target.focus({ preventScroll: true });
+      // Woher der Fokus kommt, zählt nicht: iOS setzt beim Antippen eines Knopfs keinen.
+      // Ziel ist die Überschrift des Sheets (siehe index.ejs).
+      if (!target.contains(active)) (target.querySelector("[data-sheet-title]") || target).focus({ preventScroll: true });
     } else if (from) {
       const trigger = document.querySelector(`[aria-controls="${from.id}"]`);
       if (trigger) trigger.focus({ preventScroll: true });
@@ -227,20 +231,22 @@
       if (e.pointerType === "mouse" && e.button !== 0) return;
       if (!onHandle(e)) return;
 
-      // Mitten im Zurückgleiten gegriffen: von der aktuellen Lage aus weiterziehen.
-      const base = currentOffset(sheet);
+      // Mitten im Zurückgleiten gegriffen: von der aktuellen Lage aus weiterziehen. Oberhalb
+      // der Ruhelage ist die gezeigte Lage gedämpft – gerechnet wird mit der gezogenen Strecke,
+      // sonst spränge das Sheet beim ersten Millimeter.
+      const at = currentOffset(sheet);
       if (settle) {
         settle.cancel();
         settle = null;
       }
       clearTimeout(parked);
-      place(base);
+      place(at);
       drag = {
         id: e.pointerId,
         startY: e.clientY,
-        base,
-        offset: base,
-        moved: base !== 0,
+        base: at >= 0 ? at : -unrubber(-at),
+        offset: at,
+        moved: at !== 0,
         samples: [{ t: e.timeStamp, y: e.clientY }],
       };
       sheet.setPointerCapture(e.pointerId);

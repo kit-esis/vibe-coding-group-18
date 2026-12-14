@@ -169,6 +169,9 @@ button:disabled { cursor: default; }
    Ebene (fixed): iOS-Safari schneidet feste Ebenen an seinen Leisten ab und legt eine
    Farbfläche darüber. Die Seite scrollt nicht, das Ergebnis ist sonst dasselbe. */
 .app-main { position: absolute; inset: 0; background-color: var(--map-land); }
+/* Was über den Rand hinausgleitet (ein weggezogenes Sheet), macht die Seite nicht größer.
+   Nur im iPhone-Safari (html.spill, siehe unten) ragt die Karte absichtlich hinaus. */
+html:not(.spill) .app-main { overflow: clip; }
 /* Hintergrund in der Landfarbe des Kartenstils: Noch nicht geladene Kacheln fallen kaum auf. */
 .map-stage, #map { position: absolute; inset: 0; }
 #map { background-color: var(--map-land); }
@@ -1097,7 +1100,7 @@ body.tour-editing .poi-marker:not(.poi-marker-temp) { cursor: copy; opacity: 1; 
   border-radius: inherit;
   overflow: hidden;
 }
-[data-sheet]:focus-visible { outline: none; }
+[data-sheet-title]:focus-visible { outline: none; }
 .sheet-only { display: none; }
 .side-panel {
   position: absolute;
@@ -1803,9 +1806,11 @@ textarea.row-input { display: block; padding: 14px 20px; line-height: 1.4; resiz
     border-radius: inherit;
     box-shadow: var(--shadow-lg);
     pointer-events: none;
-    transition: opacity 240ms ease 160ms;
+    /* Er hat immer die volle Größe: Er kommt erst, wenn die Innenfläche fast angekommen ist,
+       und ist weg, sobald sie sich wieder zusammenzieht. */
+    transition: opacity 160ms ease 280ms;
   }
-  [data-sheet][hidden]::after { opacity: 0; transition: opacity 100ms ease; }
+  [data-sheet][hidden]::after { opacity: 0; transition: none; }
   @starting-style {
     [data-sheet]:not([hidden])::after { opacity: 0; }
   }
@@ -1832,6 +1837,17 @@ textarea.row-input { display: block; padding: 14px 20px; line-height: 1.4; resiz
       clip-path: var(--bar-clip);
       transform: translateY(var(--sheet-drift));
       opacity: 0;
+    }
+  }
+
+  /* Der Inhalt blendet getrennt vom Glas: Solange die Fläche noch (oder schon wieder) so
+     klein ist wie die Tab-Leiste, zeigt sie nur Glas. Sonst stünden dort für einen Moment
+     Schalter des Sheets in der Leiste, etwa der blaue Knopf „Neue Tour“. */
+  @media (prefers-reduced-motion: no-preference) {
+    [data-sheet] > .sheet-surface > * { transition: opacity 180ms ease-out 70ms; }
+    [data-sheet][hidden] > .sheet-surface > * { opacity: 0; transition: opacity 70ms ease-out; }
+    @starting-style {
+      [data-sheet]:not([hidden]) > .sheet-surface > * { opacity: 0; }
     }
   }
 
@@ -1887,6 +1903,11 @@ textarea.row-input { display: block; padding: 14px 20px; line-height: 1.4; resiz
   .toasts { top: calc(var(--safe-t) + var(--gap)); }
 }
 
+/* Sehr niedrige Bildschirme: Das offene Sheet reichte mitten durch die Kartensteuerung */
+@media (max-width: 640px) and (max-height: 490px) {
+  body.sheet-open .map-controls { opacity: 0; pointer-events: none; }
+}
+
 @media (max-width: 380px) {
   .category-grid { grid-template-columns: 1fr; }
   .brand-name { display: none; }
@@ -1921,8 +1942,15 @@ textarea.row-input { display: block; padding: 14px 20px; line-height: 1.4; resiz
   }
 }
 @media (prefers-contrast: more) and (max-width: 640px) {
-  /* Der Zuschnitt der Sheets schneidet eine äußere Kante ab: Kante nach innen legen */
-  [data-sheet] > .sheet-surface { box-shadow: inset 0 0 0 1.5px rgba(0, 0, 0, 0.55); }
+  /* Der Zuschnitt der Sheets schnitte die Kante bis zum Ende des Aufwachsens ab: Sheets
+     blenden hier nur ein und aus, die Kante liegt innen. */
+  [data-sheet] > .sheet-surface,
+  [data-sheet][hidden] > .sheet-surface {
+    box-shadow: inset 0 0 0 1.5px rgba(0, 0, 0, 0.55);
+    clip-path: none;
+    transform: none;
+    transition: opacity 180ms ease;
+  }
 }
 
 /* Reduzierte Bewegung: weniger und sanfter, nicht null.
@@ -1940,13 +1968,21 @@ textarea.row-input { display: block; padding: 14px 20px; line-height: 1.4; resiz
   @starting-style {
     .dialog[open] { opacity: 0; }
   }
-  /* Sheets wachsen nicht aus der Leiste, sie blenden nur ein und aus */
   .sheet-surface { clip-path: none !important; }
-  [data-sheet] > .sheet-surface,
-  [data-sheet][hidden] > .sheet-surface { transition: opacity 180ms ease; }
   .mode-tabs::before,
   .switch::before,
   .map-controls,
   .leaflet-bottom.leaflet-left { transition: none; }
   .poi-marker-temp .pin { animation: none; }
+}
+@media (prefers-reduced-motion: reduce) and (max-width: 640px) {
+  /* Sheets wachsen nicht aus der Leiste, sie blenden nur ein und aus. Leiste und Schatten
+     blenden ohne die Verzögerungen der Bewegung dazu, damit unten keine Lücke entsteht. */
+  [data-sheet] > .sheet-surface,
+  [data-sheet][hidden] > .sheet-surface { transition: opacity 180ms ease; }
+  [data-sheet]::after,
+  [data-sheet][hidden]::after { transition: opacity 180ms ease; }
+  .toolbar::before,
+  .tool-btn,
+  .btn-new { transition-delay: 0s; }
 }

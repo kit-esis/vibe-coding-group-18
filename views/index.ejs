@@ -53,11 +53,11 @@
           <button type="button" class="tool-btn" id="btn-filter" aria-haspopup="true" aria-controls="filter-panel" aria-expanded="false" title="Kategorien ein- und ausblenden">
             <%- icon("list-filter") %><span class="btn-label">Filter</span><span class="filter-dot" id="filter-dot" hidden></span>
           </button>
-          <div class="dropdown-panel filter-panel" id="filter-panel" data-sheet tabindex="-1" aria-label="Kategorien filtern" hidden>
+          <div class="dropdown-panel filter-panel" id="filter-panel" data-sheet aria-label="Kategorien filtern" hidden>
             <div class="sheet-surface glass-panel">
               <div class="sheet-grabber" data-sheet-handle aria-hidden="true"></div>
               <div class="dropdown-header" data-sheet-handle>
-                <strong>Kategorien</strong>
+                <strong data-sheet-title tabindex="-1">Kategorien</strong>
                 <span class="dropdown-links">
                   <button type="button" class="text-btn" id="filter-all">Alle</button>
                   <button type="button" class="text-btn" id="filter-none">Keine</button>
@@ -114,23 +114,26 @@
     </section>
 
     <%# Liste, Touren und Filter sind auf dem Smartphone Sheets, die aus der Tab-Leiste wachsen.
-        Außen (data-sheet): Position, Schatten, Ziehen. Innen (.sheet-surface): Glas und Animation. %>
-    <aside class="side-panel side-right" id="tour-panel" data-sheet tabindex="-1" aria-label="Touren" hidden>
+        Außen (data-sheet): Position, Schatten, Ziehen. Innen (.sheet-surface): Glas und Animation.
+        Die Überschrift (data-sheet-title) nimmt beim Öffnen den Fokus auf – nicht die Hülle,
+        sonst bliebe er nach jedem Klick ins Sheet dort hängen und die Tastatur könnte die
+        Liste nicht mehr rollen. %>
+    <aside class="side-panel side-right" id="tour-panel" data-sheet aria-label="Touren" hidden>
       <div class="sheet-surface glass-panel">
         <div class="sheet-grabber" data-sheet-handle aria-hidden="true"></div>
         <div class="panel-header" data-sheet-handle>
-          <h2>Touren</h2>
+          <h2 data-sheet-title tabindex="-1">Touren</h2>
           <button type="button" class="close-btn" id="tour-close" data-sheet-close aria-label="Touren schließen"><%- icon("x") %></button>
         </div>
         <div class="tour-body" id="tour-body"></div>
       </div>
     </aside>
 
-    <aside class="side-panel side-left" id="list-panel" data-sheet tabindex="-1" aria-label="Liste der Orte" hidden>
+    <aside class="side-panel side-left" id="list-panel" data-sheet aria-label="Liste der Orte" hidden>
       <div class="sheet-surface glass-panel">
         <div class="sheet-grabber" data-sheet-handle aria-hidden="true"></div>
         <div class="panel-header" data-sheet-handle>
-          <h2>Orte</h2>
+          <h2 data-sheet-title tabindex="-1">Orte</h2>
           <button type="button" class="close-btn" id="list-close" data-sheet-close aria-label="Liste schließen"><%- icon("x") %></button>
         </div>
         <div class="list-chip" id="list-query" hidden>

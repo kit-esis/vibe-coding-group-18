@@ -137,8 +137,9 @@
     document.addEventListener("click", (e) => {
       if (!panel.hidden && !e.target.closest("#filter-dropdown")) setOpen(false);
     });
+    // Auf dem Smartphone ist der Filter ein Sheet: Dort entscheidet sheets.js über Escape.
     document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && !panel.hidden) setOpen(false);
+      if (e.key === "Escape" && !panel.hidden && !isMobile()) setOpen(false);
     });
 
     document.getElementById("filter-list").addEventListener("change", (e) => {

@@ -16,25 +16,87 @@
   // Nach oben gibt das Sheet nur zäh nach: je weiter gezogen, desto weniger Bewegung.
   const rubber = (distance) => 46 * (1 - 1 / (distance / 140 + 1));
 
+  // Doppeltipp-Schutz: Ein Sheet erscheint genau dort, wo eben noch die Tab-Leiste war (und
+  // umgekehrt). Der zweite Tipp eines Doppeltipps träfe sonst das, was gerade erst
+  // erschienen ist – eine Listenzeile, einen Filter-Schalter, einen anderen Tab.
+  const GUARD_MS = 500; // etwas länger als das Aufwachsen des Sheets
+  const GUARD_RADIUS = 30; // px um den ersten Tipp
+
+  const focusWithin = new WeakSet(); // Sheets, in denen der Fokus zuletzt lag
+
   const sheets = (App.sheets = {
     init() {
       const all = [...document.querySelectorAll("[data-sheet]")];
-      const sync = () => document.body.classList.toggle("sheet-open", all.some((el) => !el.hidden));
+      const openSheets = () => all.filter((el) => !el.hidden);
+      const sync = () => document.body.classList.toggle("sheet-open", openSheets().length > 0);
+      let topmost = null; // das zuletzt geöffnete Sheet
+      let lastTap = null; // { x, y, t } des letzten echten Tipps
+      let guard = null; // { x, y, until }
 
       const observer = new MutationObserver((records) => {
         sync();
-        records.forEach(({ target }) => moveFocus(target));
+        const changed = [...new Set(records.map((record) => record.target))];
+        changed.forEach((sheet) => {
+          if (!sheet.hidden) topmost = sheet;
+        });
+        moveFocus(changed);
+        // Kam das Öffnen oder Schließen von einem Tipp, gilt um ihn herum kurz der Schutz.
+        if (mobile.matches && lastTap && performance.now() - lastTap.t < 100) {
+          guard = { x: lastTap.x, y: lastTap.y, until: lastTap.t + GUARD_MS };
+        }
       });
       all.forEach((sheet) => {
         observer.observe(sheet, { attributes: true, attributeFilter: ["hidden"] });
+        // Chromium nimmt einem Element den Fokus, sobald es `hidden` bekommt – noch bevor der
+        // Beobachter läuft. Deshalb merkt sich das Modul selbst, ob der Fokus im Sheet lag.
+        sheet.addEventListener("focusin", () => focusWithin.add(sheet));
+        sheet.addEventListener("focusout", (e) => {
+          if (e.relatedTarget && !sheet.contains(e.relatedTarget)) focusWithin.delete(sheet);
+        });
         bindDrag(sheet);
       });
       sync();
 
-      document.addEventListener("keydown", (e) => {
-        if (e.key !== "Escape" || !mobile.matches) return;
-        const open = all.find((el) => !el.hidden);
-        if (open) sheets.close(open);
+      document.addEventListener(
+        "click",
+        (e) => {
+          // Nur echte Tipps und Mausklicks: Tastatur (detail 0) und Skript-Klicks sind nie gemeint.
+          if (!e.isTrusted || e.detail === 0) return;
+          if (guard && e.timeStamp < guard.until && Math.hypot(e.clientX - guard.x, e.clientY - guard.y) < GUARD_RADIUS) {
+            e.preventDefault();
+            e.stopPropagation();
+            return;
+          }
+          lastTap = { x: e.clientX, y: e.clientY, t: e.timeStamp };
+        },
+        true
+      );
+
+      // In der Einfangphase: Der Zustand wird geprüft, bevor ein anderes Modul auf dieselbe
+      // Taste reagiert und z. B. die Positionswahl schon beendet hat.
+      document.addEventListener(
+        "keydown",
+        (e) => {
+          if (e.key !== "Escape" || !mobile.matches || e.isComposing) return;
+          // Escape gilt immer dem Obersten: Ein offener Dialog, die Positionswahl auf der
+          // Karte oder ein Eingabefeld (Suche, Tourname) gehen vor.
+          if (document.querySelector("dialog[open]") || document.body.classList.contains("picking")) return;
+          if (e.target instanceof Element && e.target.closest("input, textarea, select, [contenteditable]")) return;
+          const open = topmost && !topmost.hidden ? topmost : openSheets()[0];
+          if (open) sheets.close(open);
+        },
+        true
+      );
+
+      // Wechsel in die schmale Ansicht (Drehen, Fenster verkleinern): Dort ist immer nur ein
+      // Sheet offen – das zuletzt geöffnete bleibt.
+      mobile.addEventListener("change", () => {
+        if (!mobile.matches) return;
+        const open = openSheets();
+        const keep = topmost && !topmost.hidden ? topmost : open[open.length - 1];
+        open.forEach((sheet) => {
+          if (sheet !== keep) sheets.close(sheet);
+        });
       });
     },
 
@@ -45,15 +107,25 @@
   });
 
   // Die Tab-Leiste ist unsichtbar, solange ein Sheet offen ist: Der Fokus wandert ins Sheet
-  // und beim Schließen zurück auf den Knopf, der es geöffnet hat.
-  function moveFocus(sheet) {
+  // und beim Schließen zurück auf den Knopf, der es geöffnet hat. `changed` sind die Sheets,
+  // die gerade geöffnet oder geschlossen wurden.
+  function moveFocus(changed) {
     if (!mobile.matches) return;
-    const trigger = document.querySelector(`[aria-controls="${sheet.id}"]`);
     const active = document.activeElement;
-    if (!sheet.hidden) {
-      if (active && active.closest("#nav-actions") && !sheet.contains(active)) sheet.focus({ preventScroll: true });
-    } else if (trigger && (sheet.contains(active) || active === sheet)) {
-      trigger.focus({ preventScroll: true });
+    const closed = changed.filter((sheet) => sheet.hidden);
+    const opened = changed.filter((sheet) => !sheet.hidden);
+    // Lag der Fokus in einem der geschlossenen Sheets (oder hat der Browser ihn dort gerade entfernt)?
+    const lost = !active || active === document.body;
+    const from = closed.find((sheet) => sheet.contains(active) || (lost && focusWithin.has(sheet)));
+    closed.forEach((sheet) => focusWithin.delete(sheet));
+
+    const target = opened[opened.length - 1];
+    if (target) {
+      const fromBar = active && active.closest("#nav-actions") && !target.contains(active);
+      if (fromBar || from) target.focus({ preventScroll: true });
+    } else if (from) {
+      const trigger = document.querySelector(`[aria-controls="${from.id}"]`);
+      if (trigger) trigger.focus({ preventScroll: true });
     }
   }
 

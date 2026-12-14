@@ -49,6 +49,18 @@ verwenden. Zum Zurücksetzen auf die Startdaten einfach `data/db.json` löschen.
 Hinweis: Den eigenen Standort für die Routenplanung geben Browser nur über
 `https://` oder `localhost` frei.
 
+## Claude-Skills im Projekt
+
+Unter `.claude/skills/` liegen die Design-Engineering-Skills von Emil Kowalski
+(MIT-Lizenz, Quelle: [github.com/emilkowalski/skills](https://github.com/emilkowalski/skills),
+Stand `8660ace`):
+
+- `emil-design-eng` – Hauptskill: UI-Feinschliff, Animationen, Easing, Dauer, Barrierefreiheit
+- `choreograph` – wird vom Hauptskill referenziert: Zusammenspiel mehrerer Animationen
+
+Claude Code lädt sie automatisch in neuen Sessions in diesem Repository.
+Aufruf z. B. mit `/emil-design-eng` oder einfach „Überarbeite die Animationen nach Emil Kowalski“.
+
 ## Deployment
 
 Jeder Push auf `main` baut über die GitHub Action (`.github/workflows/deploy.yml`)

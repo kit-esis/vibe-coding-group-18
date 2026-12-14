@@ -53,11 +53,14 @@ Glas mit Lichtkante (`backdrop-filter`). Glas gibt es nur in dieser Ebene, nicht
   den ganzen Bildschirm, auch hinter Uhrzeit und Akkuanzeige (`black-translucent`,
   `viewport-fit=cover`, Web-App-Manifest). Ein bereits vorhandenes Symbol muss dafür einmal
   gelöscht und neu hinzugefügt werden – iOS merkt sich die Einstellung beim Hinzufügen.
-- **Im Safari-Tab** zeichnet Safari hinter seinen eigenen Leisten nur die Seitenfarbe. Sie
-  entspricht der Landfarbe des gewählten Kartenstils, die Streifen fallen so kaum auf.
-- **Versuch „randlos“:** `?randlos=1` (Variante `?randlos=2`, aus mit `?randlos=0`) legt die
-  Karte im Safari-Tab als gescrollten Seiteninhalt hinter die Leisten. Auf echten Geräten
-  noch nicht bestätigt, deshalb nicht voreingestellt.
+- **Im Safari-Tab** liegt die Karte hinter Safaris unterer Leiste: Die Kacheln ragen als
+  gewöhnlicher Seiteninhalt über den sichtbaren Bereich hinaus – nur solchen Inhalt zeichnet
+  Safari hinter seine Leisten (`.map-stage` in `app.css`, `viewport.js`). Hinter der Uhrzeit
+  zeigt Safari die Seitenfarbe; sie entspricht der Landfarbe des gewählten Kartenstils.
+- **Versuch „randlos“:** `?randlos=1` (Variante `?randlos=2`) legt die Karte im Safari-Tab auch
+  hinter die Uhrzeit, indem die Seite ein Stück gescrollt gehalten wird. Auf echten Geräten
+  noch nicht bestätigt, deshalb nicht voreingestellt. `?randlos=0` schaltet alles ab,
+  `?randlos=auto` stellt den Standard wieder her.
 - **Diagnose:** `?debug=1` blendet die Messwerte des Geräts ein (Fenstergröße, sichere
   Ränder, Modus).
 

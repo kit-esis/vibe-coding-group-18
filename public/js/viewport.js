@@ -29,28 +29,46 @@
   const standalone = navigator.standalone === true || matchMedia("(display-mode: standalone)").matches;
   root.classList.toggle("standalone", standalone);
 
-  // ---------- Versuch „randlos“ im iPhone-Safari ----------
-  // Einschalten mit ?randlos=1 (Variante 2: ?randlos=2), ausschalten mit ?randlos=0.
-  // Die Wahl wird gemerkt. Aufbau und Hintergrund stehen in app.css bei „html.bleed“.
-  const BLEED_KEY = "stadtapp.randlos";
+  // ---------- iPhone-Safari (Tab): Karte hinter Safaris Leisten ----------
+  // Safari zeichnet hinter seinen Leisten nur gewöhnlichen Seiteninhalt, der über den
+  // sichtbaren Bereich hinausragt (Aufbau dazu in app.css bei „html.spill“ / „html.bleed“).
+  //   Standard auf dem iPhone: Die Karte ragt nach unten hinaus und liegt damit hinter
+  //     Safaris unterer Leiste.
+  //   Versuch ?randlos=1 (Variante ?randlos=2): zusätzlich oben hinter die Uhrzeit. Dafür
+  //     muss die Seite ein Stück gescrollt stehen.
+  //   ?randlos=0 schaltet beides ab. Die Wahl wird gemerkt, ?randlos=auto vergisst sie.
+  const MODE_KEY = "stadtapp.randlos";
   if (params.has("randlos")) {
     const wanted = params.get("randlos");
-    store.set(BLEED_KEY, wanted === "1" || wanted === "2" ? wanted : null);
+    store.set(MODE_KEY, ["0", "1", "2"].includes(wanted) ? wanted : null);
   }
-  const bleed = standalone ? null : store.get(BLEED_KEY);
-  if (bleed) {
-    root.classList.add("bleed");
-    if (bleed === "2") root.classList.add("bleed-open");
+  const mode = store.get(MODE_KEY);
+  const ios =
+    /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const canClip = !!(window.CSS && CSS.supports && CSS.supports("overflow", "clip"));
+  const spill = ios && !standalone && canClip && mode !== "0";
+  const runway = spill && (mode === "1" || mode === "2");
+  if (spill) {
+    root.classList.add("spill");
+    if (runway) root.classList.add("bleed");
+    if (mode === "2") root.classList.add("bleed-open");
     if ("scrollRestoration" in history) history.scrollRestoration = "manual";
-    // Die Seite bleibt immer um die obere Zugabe gescrollt. Verschiebt der Browser sie
-    // (Tastatur, Drehen, Zurück-Navigation), wird sie sofort wieder ausgerichtet.
+    // Die Seite selbst darf nie verrutschen, sonst läge die Karte nicht mehr unter den
+    // schwebenden Leisten: Sie bleibt ganz oben bzw. beim Versuch um die obere Zugabe
+    // gescrollt. Verschiebt der Browser sie (Fokus, Drehen, Zurück-Navigation), wird sie
+    // wieder ausgerichtet – nur nicht, solange die Bildschirmtastatur offen ist: Dann
+    // schiebt Safari das Eingabefeld selbst ins Sichtbare.
+    const view = window.visualViewport;
+    const keyboardOpen = () => !!view && view.height < window.innerHeight - 120;
     const pin = () => {
-      const offset = parseFloat(getComputedStyle(root).getPropertyValue("--bleed")) || 0;
+      if (keyboardOpen()) return;
+      const offset = runway ? parseFloat(getComputedStyle(root).getPropertyValue("--bleed")) || 0 : 0;
       if (Math.abs(window.scrollY - offset) > 0.5 || window.scrollX !== 0) window.scrollTo(0, offset);
     };
     ["DOMContentLoaded", "load", "pageshow", "scroll", "resize", "orientationchange"].forEach((type) =>
       window.addEventListener(type, pin, { passive: true })
     );
+    if (view) view.addEventListener("resize", pin);
   }
 
   // ---------- Diagnose: ?debug=1 zeigt die Messwerte des Geräts ----------

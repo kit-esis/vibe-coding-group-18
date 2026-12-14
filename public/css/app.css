@@ -169,7 +169,8 @@ button:disabled { cursor: default; }
    Farbfläche darüber. Die Seite scrollt nicht, das Ergebnis ist sonst dasselbe. */
 .app-main { position: absolute; inset: 0; background-color: var(--map-land); }
 /* Hintergrund in der Landfarbe des Kartenstils: Noch nicht geladene Kacheln fallen kaum auf. */
-#map { position: absolute; inset: 0; background-color: var(--map-land); }
+.map-stage, #map { position: absolute; inset: 0; }
+#map { background-color: var(--map-land); }
 .leaflet-container { font: inherit; background-color: var(--map-land); }
 
 /* ---------- Home-Bildschirm-App (iPhone: Teilen → „Zum Home-Bildschirm“) ----------
@@ -203,17 +204,27 @@ html.standalone .status-scrim {
   pointer-events: none;
 }
 
-/* ---------- Versuch „randlos“ für iPhone-Safari (nur mit ?randlos=1, siehe viewport.js) ----------
-   Safari zeigt hinter Uhrzeit und Adressleiste nur gewöhnlichen Seiteninhalt, der dorthin
-   gescrollt ist. Die Seite wird deshalb oben und unten um --bleed höher als der sichtbare
-   Bereich und bleibt um genau diesen Betrag gescrollt; die Kartenkacheln dürfen über den
-   Kartenrahmen hinaus in diese Zonen ragen. Für Leaflet bleibt der Rahmen der sichtbare
-   Bereich – Mittelpunkt, Ränder und Infofenster rechnen wie bisher. */
-html.bleed { --bleed: 200px; height: auto; }
+/* ---------- iPhone-Safari (Tab): Karte hinter Safaris Leisten ----------
+   Safari schneidet fest stehende Ebenen an seinen Leisten ab. Dahinter zeigt es nur
+   gewöhnlichen Seiteninhalt, der über den sichtbaren Bereich hinausragt. viewport.js setzt
+   deshalb auf dem iPhone die Klasse „spill“: Der Rahmen um die Karte (.map-stage) reicht
+   um --bleed nach unten über den sichtbaren Bereich hinaus, und die Kartenkacheln dürfen
+   den Kartenrahmen dorthin verlassen (map.js lädt ohnehin einen Kachelring mehr). So liegt
+   die Karte hinter Safaris unterer Leiste. Für Leaflet bleibt #map der sichtbare Bereich –
+   Mittelpunkt, Ränder und Infofenster rechnen wie bisher. .map-stage schneidet alles
+   Weitere ab, damit die Seite beim Verschieben der Karte nicht ihre Größe ändert. */
+html.spill { --bleed: 200px; }
+html.spill .map-stage { bottom: calc(-1 * var(--bleed)); overflow: clip; }
+html.spill #map { bottom: var(--bleed); overflow: visible; }
+
+/* Versuch „randlos“ (?randlos=1): auch hinter die Uhrzeit. Oben zeigt Safari Seiteninhalt
+   nur, wenn die Seite gescrollt ist. Die Seite wird deshalb oben und unten um --bleed höher
+   als der sichtbare Bereich und bleibt um genau diesen Betrag gescrollt (viewport.js). */
+html.bleed { height: auto; }
 html.bleed body { position: relative; height: calc(100dvh + 2 * var(--bleed)); overflow: visible; }
-html.bleed .app-main { inset: auto; top: var(--bleed); left: 0; right: 0; height: 100dvh; overflow-x: clip; }
-/* Nach oben und unten dürfen die Kacheln überstehen, seitlich nicht (sonst würde die Seite breiter). */
-html.bleed #map { overflow: visible; }
+html.bleed .app-main { inset: auto; top: var(--bleed); left: 0; right: 0; height: 100dvh; }
+html.bleed .map-stage { top: calc(-1 * var(--bleed)); }
+html.bleed #map { top: var(--bleed); }
 /* Variante 2: Seite nicht gesperrt (zwei Erfahrungsberichte widersprechen sich hier) */
 html.bleed-open { overflow: visible; }
 

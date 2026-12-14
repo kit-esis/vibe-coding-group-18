@@ -76,7 +76,11 @@
   </header>
 
   <main class="app-main">
-    <div id="map" aria-label="Karte von <%= city.name %>"></div>
+    <%# .map-stage: Rahmen um die Karte. Im iPhone-Safari reicht er über den sichtbaren Bereich
+        hinaus, damit die Karte auch hinter Safaris Leisten liegt (siehe app.css, „html.spill“). %>
+    <div class="map-stage">
+      <div id="map" aria-label="Karte von <%= city.name %>"></div>
+    </div>
     <div class="status-scrim" aria-hidden="true"></div>
 
     <div class="map-controls" id="map-controls">

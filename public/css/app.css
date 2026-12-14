@@ -996,6 +996,26 @@ body.tour-editing .poi-marker:not(.poi-marker-temp) { cursor: copy; opacity: 1; 
 @media (hover: hover) and (pointer: fine) {
   .control-btn:hover { background: var(--fill-2); }
 }
+/* Kompass: liegt außerhalb des Flusses über (Computer) bzw. unter (Smartphone) den anderen
+   Knöpfen, damit sie beim Ein- und Ausblenden nicht springen. Erscheint mit der ersten
+   Drehung, verschwindet kurz nach dem Zurückdrehen. Die Scheibe dreht JavaScript 1:1 mit. */
+.compass {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 10px);
+  transition: opacity 180ms var(--ease-out), transform 180ms var(--ease-out), visibility 0s;
+}
+.compass.is-off {
+  opacity: 0;
+  transform: scale(0.9);
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 150ms ease-out, transform 150ms ease-out, visibility 0s 150ms;
+}
+.compass-dial { width: 30px; height: 30px; overflow: visible; }
+.compass-ring { fill: none; stroke: rgba(60, 60, 67, 0.28); stroke-width: 1.5; stroke-dasharray: 1.5 3.2; }
+.compass-tip { fill: #ff3b30; }
+.compass-n { fill: var(--label); font: 700 12px/1 -apple-system, system-ui, sans-serif; }
 
 .style-panel {
   position: absolute;
@@ -1771,6 +1791,7 @@ textarea.row-input { display: block; padding: 14px 20px; line-height: 1.4; resiz
   /* Kartensteuerung oben rechts unter der Suche, Zoom per Fingergeste */
   .map-controls { top: var(--panel-top); bottom: auto; }
   .zoom-group { display: none; }
+  .compass { top: calc(100% + 10px); bottom: auto; }
   .style-panel { top: 0; bottom: auto; width: min(320px, calc(100vw - 76px)); transform-origin: top right; }
   .leaflet-bottom { bottom: var(--chrome-bottom); }
   .leaflet-control-attribution.leaflet-control { margin-bottom: 6px; }
@@ -1974,6 +1995,8 @@ textarea.row-input { display: block; padding: 14px 20px; line-height: 1.4; resiz
   .map-controls,
   .leaflet-bottom.leaflet-left { transition: none; }
   .poi-marker-temp .pin { animation: none; }
+  .compass,
+  .compass.is-off { transform: none; }
 }
 @media (prefers-reduced-motion: reduce) and (max-width: 640px) {
   /* Sheets wachsen nicht aus der Leiste, sie blenden nur ein und aus. Leiste und Schatten

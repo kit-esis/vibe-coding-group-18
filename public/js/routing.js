@@ -238,6 +238,7 @@
     const card = panel.offsetParent ? panel.offsetParent.clientHeight - panel.offsetTop + 16 : 60;
     const bottom = Math.max(60, Math.min(card, App.map.getSize().y - top - 120));
     App.fitBounds(layer.getBounds(), {
+      points: route.latlngs.concat([[from.lat, from.lng], [to.lat, to.lng]]),
       paddingTopLeft: [isMobile ? 30 : 60, top],
       paddingBottomRight: [isMobile ? 30 : 60, bottom],
       maxZoom: 17,

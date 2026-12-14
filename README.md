@@ -8,7 +8,7 @@ sich dorthin navigieren.
 
 | Aufgabe | Funktion | Wo im Code |
 | --- | --- | --- |
-| 1 Landkarte | Leaflet-Karte mit OpenStreetMap-Daten, zentriert auf Karlsruhe; drei Kartenstile, Standort-Taste, Zoom | `public/js/map.js` |
+| 1 Landkarte | Leaflet-Karte mit OpenStreetMap-Daten, zentriert auf Karlsruhe; drei Kartenstile, Standort-Taste, Zoom, Drehen mit Kompass | `public/js/map.js` |
 | 2 Points of Interest | „Neuer POI“ → Stelle auf der Karte wählen → Formular (Titel, Beschreibung, Adresse per Nominatim, Autor:in); Bearbeiten, Löschen mit Sicherheitsabfrage | `public/js/pois.js`, `lib/api.js` |
 | 3 Kategorien & Filter | 10 Kategorien mit Farbe und Icon, Filter-Button in der Navigationsleiste | `lib/categories.js`, `public/js/categories.js` |
 | 4 Liste & Suche | Seitenleiste mit allen Orten; Suche mit Treffern „Meine Orte“ und „Adressen“ (Nominatim) | `public/js/list.js`, `public/js/search.js` |
@@ -27,6 +27,11 @@ Startdaten an (`lib/seed.js`). Sie lassen sich in der App bearbeiten oder lösch
   (ruhigere Farben per CSS-Filter, Standard), „Hell“ (Graustufen) und „Klassisch“
   (Originalfarben). Den Standard legt
   `mapStyle` in `config.js` fest; in der App lässt er sich über die Ebenen-Taste umschalten.
+- **Drehen:** Plugin [leaflet-rotate](https://github.com/Raruto/leaflet-rotate) (GPL-3.0,
+  ebenfalls lokal aus `node_modules`). Auf dem Smartphone mit zwei Fingern – die Karte dreht
+  erst ab 12° Fingerdrehung mit, damit sie beim reinen Zoomen gerade bleibt –, am Computer mit
+  Rechtsklick oder Strg + Ziehen. Bis 7° vor Norden rastet sie beim Loslassen ein. Ist die
+  Karte gedreht, erscheint ein Kompass; ein Tipp darauf richtet sie wieder nach Norden aus.
 - **Adressen:** OpenStreetMap Nominatim · **Routen:** OSRM auf `routing.openstreetmap.de`
 - **Daten:** `data/db.json`; liegt im Container im Docker-Volume `/app/data` und übersteht Neustarts
 

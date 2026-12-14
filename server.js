@@ -35,6 +35,11 @@ app.use(
   "/vendor/leaflet",
   express.static(path.join(__dirname, "node_modules", "leaflet", "dist"))
 );
+// Plugin zum Drehen der Karte (leaflet-rotate, GPL-3.0), ebenfalls lokal.
+app.use(
+  "/vendor/leaflet-rotate",
+  express.static(path.join(__dirname, "node_modules", "leaflet-rotate", "dist"))
+);
 // Schrift Inter als Ersatz für Geräte ohne Apples Systemschrift (SF Pro).
 app.use(
   "/vendor/inter",

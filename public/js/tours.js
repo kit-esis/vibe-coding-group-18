@@ -534,9 +534,10 @@
     if (!data) return;
     const stops = stopsOf(data.ids);
     if (!stops.length) return;
-    const bounds = L.latLngBounds(stops.map((p) => [p.lat, p.lng]));
+    const points = stops.map((p) => [p.lat, p.lng]);
     const mobile = isMobile();
-    App.fitBounds(bounds, {
+    App.fitBounds(L.latLngBounds(points), {
+      points,
       paddingTopLeft: [mobile ? 30 : 60, App.chrome().top + 2],
       paddingBottomRight: [mobile ? 30 : 400, mobile ? Math.round(window.innerHeight * 0.5) : 60],
       maxZoom: 16,

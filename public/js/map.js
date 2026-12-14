@@ -32,28 +32,131 @@
     },
   });
 
-  // Fingergeste (Pinch): Leaflet hängt ans Loslassen immer eine 250-ms-Animation, in der die
-  // Karte keine Eingaben annimmt. Liegt der Zoom im erlaubten Bereich, ist sie überflüssig.
-  L.Map.TouchZoom.include({
-    _onTouchEnd() {
-      if (!this._moved || !this._zooming) {
-        this._zooming = false;
-        return;
+  // ---------- Drehen ----------
+  // Die Karte lässt sich drehen (Plugin leaflet-rotate, siehe server.js). Wie in Apple Karten:
+  // zwei Finger drehen, am Computer Rechtsklick oder Strg + Ziehen; der Kompass erscheint,
+  // sobald die Karte nicht mehr nach Norden zeigt, und richtet sie per Tipp wieder aus.
+  const ROTATE_START = 12; // Grad: erst ab dieser Drehung der Finger dreht die Karte mit
+  const NORTH_SNAP = 7; // Grad: so nah an Norden rastet die Karte beim Loslassen ein
+
+  const wrap180 = (deg) => ((((deg + 180) % 360) + 360) % 360) - 180;
+
+  // Drehung der Karte in Grad, -180 bis 180 (positiv: im Uhrzeigersinn gedreht).
+  App.bearing = function () {
+    return App.map ? wrap180(App.map.getBearing()) : 0;
+  };
+
+  // Ein Versatz auf dem Bildschirm (px) als Versatz in der Karte, die gedreht sein kann.
+  App.toMapOffset = function (offset) {
+    const theta = (App.bearing() * Math.PI) / 180;
+    return theta ? L.point(offset).rotate(-theta) : L.point(offset);
+  };
+
+  // Zurück nach Norden. Je weiter die Karte gedreht ist, desto länger die Drehung (bis 0,5 s).
+  App.resetNorth = function () {
+    const map = App.map;
+    const angle = Math.abs(App.bearing());
+    if (!angle) return;
+    if (App.prefersReducedMotion()) map.setBearing(0);
+    else map.setBearing(0, { animate: true, duration: 0.25 + (0.25 * angle) / 180, easeLinearity: 0.35 });
+  };
+
+  // Nach einer Drehgeste: Liegt die Karte fast genau nach Norden, rastet sie dort ein.
+  function settleBearing(map) {
+    if (map._animatingZoom) return map.once("zoomend", () => settleBearing(map));
+    const angle = Math.abs(App.bearing());
+    if (angle && angle < NORTH_SNAP) App.resetNorth();
+  }
+
+  // Zwei-Finger-Geste: Zoomen und Drehen zugleich. Ersetzt die Bewegung des Plugins:
+  // - Drehen setzt erst ein, wenn sich die Finger um ROTATE_START gedreht haben – beim reinen
+  //   Zoomen bleibt die Karte gerade. Danach folgt sie den Fingern ohne Sprung.
+  // - Die Stelle zwischen den Fingern bleibt unter den Fingern (auch gedreht).
+  // - Leaflet hängt ans Loslassen sonst immer eine 250-ms-Animation, in der die Karte keine
+  //   Eingaben annimmt. Liegt der Zoom im erlaubten Bereich, ist sie überflüssig.
+  const startGesture = L.Map.TouchGestures.prototype._onTouchStart;
+  const fingerAngle = (a, b) => (Math.atan2(a.clientY - b.clientY, a.clientX - b.clientX) * 180) / Math.PI;
+  L.Map.TouchGestures.include({
+    _onTouchStart(e) {
+      const idle = !this._gesture;
+      startGesture.call(this, e);
+      if (!idle || !this._gesture) return;
+      this._turn = 0;
+      this._turning = false;
+      this._lastAngle = fingerAngle(e.touches[0], e.touches[1]);
+      this._startBearing = this._map.getBearing();
+    },
+
+    _onTouchMove(e) {
+      if (!e.touches || e.touches.length !== 2 || !this._gesture) return;
+      const map = this._map;
+      L.DomEvent.preventDefault(e);
+      const p1 = map.mouseEventToContainerPoint(e.touches[0]);
+      const p2 = map.mouseEventToContainerPoint(e.touches[1]);
+
+      let turned = false;
+      if (this._rotating) {
+        const angle = fingerAngle(e.touches[0], e.touches[1]);
+        this._turn += wrap180(angle - this._lastAngle);
+        this._lastAngle = angle;
+        if (!this._turning && Math.abs(this._turn) >= ROTATE_START) {
+          this._turning = true;
+          this._turnFrom = Math.sign(this._turn) * ROTATE_START;
+        }
+        if (this._turning) {
+          map.setBearing(this._startBearing + this._turn - this._turnFrom);
+          turned = true;
+        }
       }
-      this._zooming = false;
+      if (!this._zooming) return;
+
+      const scale = p1.distanceTo(p2) / this._startDist;
+      const delta = p1.add(p2).divideBy(2).subtract(this._centerPoint);
+      if (scale === 1 && !delta.x && !delta.y && !turned) return;
+      this._zoom = map.getScaleZoom(scale, this._startZoom);
+      if (
+        !map.options.bounceAtZoomLimits &&
+        ((this._zoom < map.getMinZoom() && scale < 1) || (this._zoom > map.getMaxZoom() && scale > 1))
+      ) {
+        this._zoom = map._limitZoom(this._zoom);
+      }
+      this._center = map.unproject(
+        map.project(this._pinchStartLatLng, this._zoom).subtract(App.toMapOffset(delta)),
+        this._zoom
+      );
+      if (!this._moved) {
+        map._moveStart(true, false);
+        this._moved = true;
+      }
       L.Util.cancelAnimFrame(this._animRequest);
+      this._animRequest = L.Util.requestAnimFrame(
+        () => map._move(this._center, this._zoom, { pinch: true, round: false }),
+        this,
+        true
+      );
+    },
+
+    _onTouchEnd() {
+      const map = this._map;
       L.DomEvent.off(document, "touchmove", this._onTouchMove, this);
       L.DomEvent.off(document, "touchend touchcancel", this._onTouchEnd, this);
-      const map = this._map;
-      const zoom = map._limitZoom(this._zoom);
-      if (zoom === this._zoom) {
-        map._move(this._center, zoom);
-        map._moveEnd(true);
-      } else if (map.options.zoomAnimation) {
-        map._animateZoom(this._center, zoom, true, map.options.zoomSnap); // federt an der Zoomgrenze zurück
-      } else {
-        map._resetView(this._center, zoom);
+      L.Util.cancelAnimFrame(this._animRequest);
+      const active = !!this._gesture && this._moved;
+      const turned = this._turning;
+      delete this._gesture;
+      this._zooming = this._rotating = this._turning = false;
+      if (active) {
+        const zoom = map._limitZoom(this._zoom);
+        if (zoom === this._zoom) {
+          map._move(this._center, zoom);
+          map._moveEnd(true);
+        } else if (map.options.zoomAnimation) {
+          map._animateZoom(this._center, zoom, true, map.options.zoomSnap); // federt an der Zoomgrenze zurück
+        } else {
+          map._resetView(this._center, zoom);
+        }
       }
+      if (turned) settleBearing(map);
     },
   });
 
@@ -81,8 +184,20 @@
       easeLinearity: 0.3,
       // Ohne Kontextmenü-Simulation: Ein langsamer Tipp auf einen Marker zählt als Tipp.
       tapHold: false,
+      // Drehen (leaflet-rotate): mit zwei Fingern; Maus siehe enableMouseRotate. Ohne Neigen,
+      // ohne die Steuerung des Plugins (eigener Kompass) und ohne Umschalt + Mausrad.
+      rotate: true,
+      bearing: 0,
+      touchRotate: true,
+      touchPitch: false,
+      pitchDrag: false,
+      shiftKeyRotate: false,
+      rotateControl: false,
+      // Das Plugin schaltet das Nachfedern an der Zoomgrenze ab; Leaflets Standard bleibt.
+      bounceAtZoomLimits: true,
     }).setView(center, zoom);
     if (!reduced) stopWheelZoom = enableSmoothWheelZoom(map);
+    enableMouseRotate(map);
 
     L.control
       .attribution({ position: "bottomleft", prefix: '<a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet</a>' })
@@ -271,8 +386,8 @@
       if (settled) next = goal;
       if (next !== z) {
         z = next;
-        // Die Stelle unter dem Mauszeiger bleibt an ihrem Platz.
-        const offset = anchorPx.subtract(map.getSize().divideBy(2));
+        // Die Stelle unter dem Mauszeiger bleibt an ihrem Platz (auch auf gedrehter Karte).
+        const offset = App.toMapOffset(anchorPx.subtract(map.getSize().divideBy(2)));
         const center = map.unproject(map.project(anchorLatLng, z).subtract(offset), z);
         if (!moved) {
           own = true;
@@ -307,6 +422,120 @@
     }
 
     return () => halt(true);
+  }
+
+  // Drehen mit der Maus: Rechtsklick oder Strg + Ziehen (wie in anderen Karten-Apps).
+  // Weit weg von der Mitte folgt die Karte dem Zeiger wie eine Drehscheibe; nahe der Mitte
+  // dreht waagerechtes Ziehen. Das Kontextmenü des Browsers erscheint auf der Karte nicht.
+  function enableMouseRotate(map) {
+    const box = map.getContainer();
+    const outside = (target) => target.closest && target.closest(".leaflet-popup, .leaflet-control-container");
+    let last = null; // letzte Zeigerposition während des Drehens
+    let travel = 0;
+    let pending = 0;
+    let frame = null;
+    let swallowClick = false;
+
+    box.addEventListener(
+      "mousedown",
+      (e) => {
+        if (last || outside(e.target) || !(e.button === 2 || (e.button === 0 && e.ctrlKey))) return;
+        e.preventDefault();
+        e.stopPropagation(); // sonst verschiebt Leaflet die Karte
+        App.cancelFlight();
+        if (stopWheelZoom) stopWheelZoom();
+        map._stop();
+        map._stopPitchBearingAnimation();
+        last = { x: e.clientX, y: e.clientY };
+        travel = 0;
+        pending = 0;
+        swallowClick = false;
+        document.addEventListener("mousemove", onMove);
+        document.addEventListener("mouseup", onUp);
+        window.addEventListener("blur", onUp);
+      },
+      true
+    );
+    box.addEventListener("contextmenu", (e) => {
+      if (!outside(e.target)) e.preventDefault();
+    });
+    // Nach Strg + Ziehen löst das Loslassen keinen Klick auf Karte oder Marker aus.
+    box.addEventListener(
+      "click",
+      (e) => {
+        if (!swallowClick) return;
+        swallowClick = false;
+        e.preventDefault();
+        e.stopPropagation();
+      },
+      true
+    );
+
+    function onMove(e) {
+      if (!(e.buttons & 3)) return onUp(); // außerhalb des Fensters losgelassen
+      const rect = box.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      const a = Math.hypot(last.x - cx, last.y - cy);
+      const b = Math.hypot(e.clientX - cx, e.clientY - cy);
+      const step = a > 60 && b > 60
+        ? wrap180((Math.atan2(e.clientY - cy, e.clientX - cx) - Math.atan2(last.y - cy, last.x - cx)) * (180 / Math.PI))
+        : (e.clientX - last.x) * 0.4 * (e.clientY < cy ? 1 : -1);
+      travel += Math.hypot(e.clientX - last.x, e.clientY - last.y);
+      last = { x: e.clientX, y: e.clientY };
+      if (travel < 3) return;
+      pending += step;
+      if (frame === null) frame = requestAnimationFrame(apply);
+    }
+
+    function apply() {
+      frame = null;
+      if (pending) map.setBearing(map.getBearing() + pending);
+      pending = 0;
+    }
+
+    function onUp(e) {
+      if (!last) return;
+      document.removeEventListener("mousemove", onMove);
+      document.removeEventListener("mouseup", onUp);
+      window.removeEventListener("blur", onUp);
+      if (frame !== null) cancelAnimationFrame(frame);
+      apply();
+      const turned = travel >= 3;
+      swallowClick = turned && !!e && e.type === "mouseup" && e.button === 0;
+      if (swallowClick) setTimeout(() => (swallowClick = false), 0);
+      last = null;
+      if (turned) settleBearing(map);
+    }
+  }
+
+  // Kompass: zeigt die Drehung der Karte und richtet sie per Tipp nach Norden aus. Sichtbar nur,
+  // solange die Karte gedreht ist; nach dem Zurückdrehen bleibt er noch kurz stehen.
+  function bindCompass(map) {
+    const compass = document.getElementById("compass");
+    const button = document.getElementById("btn-compass");
+    const dial = compass.querySelector(".compass-dial");
+    let hideTimer = null;
+    const update = () => {
+      const angle = App.bearing();
+      dial.style.transform = angle ? `rotate(${angle}deg)` : "";
+      if (Math.abs(angle) >= 0.05) {
+        clearTimeout(hideTimer);
+        hideTimer = null;
+        compass.classList.remove("is-off");
+      } else if (!compass.classList.contains("is-off") && !hideTimer) {
+        hideTimer = setTimeout(() => {
+          hideTimer = null;
+          if (Math.abs(App.bearing()) >= 0.05) return;
+          // Der Knopf verschwindet: Fokus nicht im Nichts lassen.
+          if (compass.contains(document.activeElement)) map.getContainer().focus({ preventScroll: true });
+          compass.classList.add("is-off");
+        }, 250);
+      }
+    };
+    map.on("rotate", update);
+    button.addEventListener("click", App.resetNorth);
+    update();
   }
 
   // Breite und Randabstände der Infofenster: auf schmalen Bildschirmen passt sich die
@@ -423,6 +652,7 @@
     });
 
     document.getElementById("btn-locate").addEventListener("click", locate);
+    bindCompass(map);
 
     // Steuerelemente sollen keine Klicks oder Scrolls an die Karte weitergeben.
     const controls = document.getElementById("map-controls");
@@ -487,15 +717,44 @@
   // Passt den Ausschnitt an (Route, Tour). Ohne hochauflösenden Bildschirm auf einer ganzen
   // Zoomstufe: Sonst würde die Karte danach auf die nächste Stufe gleiten und den Inhalt
   // womöglich wieder aus dem Bild schieben.
+  // options.points (optional): die einzelnen Punkte (Route, Stopps). Auf gedrehter Karte passt
+  // der Ausschnitt dann genau um sie statt um das schräg liegende Rechteck um alle Punkte.
   App.fitBounds = function (bounds, options = {}) {
     const map = App.map;
     App.cancelFlight();
     if (stopWheelZoom) stopWheelZoom();
+    if (Math.abs(App.bearing()) >= 0.01) return fitRotated(bounds, options);
     if (restsAnywhere() || App.prefersReducedMotion()) return map.fitBounds(bounds, options);
     const padding = L.point(options.paddingTopLeft || [0, 0]).add(options.paddingBottomRight || [0, 0]);
     const whole = Math.floor(map.getBoundsZoom(bounds, false, padding) + 1e-6);
     return map.fitBounds(bounds, { ...options, maxZoom: Math.min(options.maxZoom ?? Infinity, whole) });
   };
+
+  // Wie map.fitBounds, aber auf gedrehter Karte: Die Punkte werden in Bildschirmrichtung
+  // gedreht, dort eingepasst (samt Randabständen oben/unten/links/rechts am Bildschirm) und die
+  // Mitte zurück in die Karte gedreht. Leaflet selbst rechnet die Abstände in Kartenrichtung.
+  function fitRotated(bounds, options) {
+    const map = App.map;
+    const theta = (App.bearing() * Math.PI) / 180;
+    const from = map.getZoom();
+    const latlngs = options.points && options.points.length
+      ? options.points
+      : [bounds.getNorthWest(), bounds.getNorthEast(), bounds.getSouthEast(), bounds.getSouthWest()];
+    const box = L.bounds(latlngs.map((ll) => map.project(L.latLng(ll), from).rotate(theta)));
+    const topLeft = L.point(options.paddingTopLeft || [0, 0]);
+    const bottomRight = L.point(options.paddingBottomRight || [0, 0]);
+    const room = map.getSize().subtract(topLeft).subtract(bottomRight);
+    const extent = box.getSize();
+    const scale = Math.min(Math.max(room.x, 1) / Math.max(extent.x, 1e-6), Math.max(room.y, 1) / Math.max(extent.y, 1e-6));
+    let zoom = map.getScaleZoom(scale, from);
+    const snap = map.options.zoomSnap;
+    if (snap) zoom = Math.floor(Math.round(zoom / (snap / 100)) * (snap / 100) / snap) * snap;
+    if (!restsAnywhere()) zoom = Math.floor(zoom + 1e-6); // Kacheln nur auf ganzen Stufen scharf
+    zoom = Math.min(options.maxZoom ?? Infinity, zoom);
+    zoom = Math.max(map.getMinZoom(), Math.min(map.getMaxZoom(), zoom));
+    const middle = box.getCenter().multiplyBy(map.getZoomScale(zoom, from)).add(bottomRight.subtract(topLeft).divideBy(2));
+    return map.setView(map.unproject(middle.rotate(-theta), zoom), zoom, options);
+  }
   App.flyTo = function (latlng, minZoom, done, { offsetY = 0 } = {}) {
     const map = App.map;
     // Läuft gerade Leaflets Zoom-Animation (Taste, Doppelklick), erst deren Ende abwarten.
@@ -512,8 +771,9 @@
     map._stop();
     App.cancelFlight();
     const zoom = Math.max(map.getZoom(), minZoom);
+    // Auf gedrehter Karte liegt „unterhalb der Mitte“ in einer anderen Kartenrichtung.
     const target = offsetY
-      ? map.unproject(map.project(L.latLng(latlng), zoom).subtract([0, offsetY]), zoom)
+      ? map.unproject(map.project(L.latLng(latlng), zoom).subtract(App.toMapOffset([0, offsetY])), zoom)
       : L.latLng(latlng);
     const id = ++flightId;
     const distance = () => map.project(map.getCenter(), zoom).distanceTo(map.project(target, zoom));

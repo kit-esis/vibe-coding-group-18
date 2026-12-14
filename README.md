@@ -31,11 +31,14 @@ Startdaten an (`lib/seed.js`). Sie lassen sich in der App bearbeiten oder lösch
 
 ### Gestaltung
 
-Die Oberfläche folgt iOS bzw. Apple Karten: Die Karte füllt den ganzen Bildschirm, alle
-Bedienelemente schweben darüber als durchscheinendes Material (`backdrop-filter`).
+Die Oberfläche folgt der Designsprache von iOS 26 („Liquid Glass“) und Apple Karten: Die
+Karte füllt den ganzen Bildschirm, Navigation und Bedienelemente schweben darüber als klares
+Glas mit Lichtkante (`backdrop-filter`). Glas gibt es nur in dieser Ebene, nicht für Inhalte.
 
-- **Farben und Maße:** iOS-Systemfarben, Schalter und Segmented Controls wie in iOS,
-  Formulare als gruppierte Zellen in einem Sheet, Sicherheitsabfrage als iOS-Alert
+- **Formen:** Kapseln und Kreise, konzentrische Eckradien (Fläche 34 px, Zelle 26 px)
+- **Bedienelemente:** iOS-26-Systemfarben, breite Schalter mit länglichem Knopf, Segmented
+  Control als Kapsel, runde Glas-Tasten (Schließen, Bestätigen) in den Sheets, Alert mit
+  linksbündigem Text und zwei Kapsel-Tasten
 - **Smartphone:** schwebende Tab-Leiste unten, Liste/Touren/Filter als Sheets darüber
 - **Icons:** [Lucide](https://lucide.dev) (ISC-Lizenz) als SVG-Sprite (`lib/icons.js`,
   Dateien in `assets/icons`, aktualisieren mit `npm run icons`)

@@ -132,7 +132,7 @@
       placeMarker = L.marker([place.lat, place.lng], {
         icon: L.divIcon({
           className: "poi-marker place-marker is-selected",
-          html: `<div class="pin" style="--pin-color:#FF3B30"><span class="pin-head">${App.icon("map-pin")}</span></div>`,
+          html: `<div class="pin" style="--pin-color:#FF383C"><span class="pin-head">${App.icon("map-pin")}</span></div>`,
           iconSize: [34, 42],
           iconAnchor: [17, 42],
           popupAnchor: [0, -40],

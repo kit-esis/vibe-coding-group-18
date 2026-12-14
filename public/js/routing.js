@@ -86,7 +86,7 @@
     const common = { interactive: false, lineCap: "round", lineJoin: "round" };
     return [
       L.polyline(latlngs, { ...common, color: "#ffffff", weight: 10, opacity: 1, dashArray: dashed ? "1 14" : null }),
-      L.polyline(latlngs, { ...common, color: "#007AFF", weight: 6, opacity: 1, dashArray: dashed ? "1 14" : null }),
+      L.polyline(latlngs, { ...common, color: "#0088FF", weight: 6, opacity: 1, dashArray: dashed ? "1 14" : null }),
     ];
   };
 
@@ -227,7 +227,7 @@
   function draw(route, from, to) {
     if (layer) layer.remove();
     layer = L.featureGroup(App.routeLines(route.latlngs)).addTo(App.map);
-    L.circleMarker([to.lat, to.lng], { radius: 6, color: "#ffffff", weight: 3, fillColor: "#007AFF", fillOpacity: 1, interactive: false }).addTo(layer);
+    L.circleMarker([to.lat, to.lng], { radius: 6, color: "#ffffff", weight: 3, fillColor: "#0088FF", fillOpacity: 1, interactive: false }).addTo(layer);
     App.showMyPosition(from);
 
     const isMobile = window.matchMedia("(max-width: 640px)").matches;

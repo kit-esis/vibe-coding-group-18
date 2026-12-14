@@ -62,7 +62,7 @@
 
     // Farbe und Symbol eines Markers (wird später durch die Kategorien ersetzt).
     style() {
-      return { color: "#007AFF", symbol: "map-pin" };
+      return { color: "#0088FF", symbol: "map-pin" };
     },
 
     // Runder Marker mit weißem Symbol und kleiner Spitze, darunter optional der Name.

@@ -11,7 +11,7 @@
       App.pois.style = (poi) => {
         const cat = poi.category ? categories.get(poi.category) : null;
         // Ohne Kategorie (z. B. beim Anlegen): blauer Marker mit Plus.
-        return cat ? { color: cat.color, symbol: cat.symbol } : { color: "#007AFF", symbol: "plus" };
+        return cat ? { color: cat.color, symbol: cat.symbol } : { color: "#0088FF", symbol: "plus" };
       };
       App.pois.popupBadge = (poi) => categories.badge(poi.category);
       App.pois.filters.push((poi) => !hidden.has(poi.category));

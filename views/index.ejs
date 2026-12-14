@@ -4,11 +4,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#f2f2f7">
+  <meta name="theme-color" content="#f2efe9">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <title>StadtApp <%= city.name %></title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><defs><linearGradient id='g' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='%23409CFF'/><stop offset='1' stop-color='%230062E0'/></linearGradient></defs><rect width='64' height='64' rx='15' fill='url(%23g)'/><path d='M32 13a14 14 0 0 0-14 14c0 10.5 14 24 14 24s14-13.5 14-24a14 14 0 0 0-14-14Z' fill='white'/><circle cx='32' cy='27' r='5' fill='%23007AFF'/></svg>">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><defs><linearGradient id='g' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='%232A9BFF'/><stop offset='1' stop-color='%230088FF'/></linearGradient></defs><rect width='64' height='64' rx='15' fill='url(%23g)'/><path d='M32 13a14 14 0 0 0-14 14c0 10.5 14 24 14 24s14-13.5 14-24a14 14 0 0 0-14-14Z' fill='white'/><circle cx='32' cy='27' r='5' fill='%230088FF'/></svg>">
   <link rel="preload" href="/vendor/inter/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/vendor/leaflet/leaflet.css">
   <link rel="stylesheet" href="/css/app.css?v=<%= version %>">
@@ -127,13 +127,13 @@
     </div>
   </main>
 
-  <!-- Formular für neue und bestehende POIs (iOS-Sheet) -->
+  <!-- Formular für neue und bestehende POIs (Sheet im Stil von iOS 26) -->
   <dialog class="dialog sheet" id="poi-dialog" aria-labelledby="poi-dialog-title">
     <form id="poi-form" novalidate>
       <div class="sheet-header">
-        <button type="button" class="text-btn" data-close>Abbrechen</button>
+        <button type="button" class="glass-btn" data-close aria-label="Abbrechen" title="Abbrechen"><%- icon("x") %></button>
         <h2 id="poi-dialog-title">Neuer POI</h2>
-        <button type="submit" class="text-btn text-btn-strong" id="poi-submit">Speichern</button>
+        <button type="submit" class="glass-btn glass-btn-primary" id="poi-submit" aria-label="Speichern" title="Speichern"><%- icon("check") %></button>
       </div>
       <div class="sheet-body">
         <div class="group">
@@ -183,7 +183,7 @@
     </form>
   </dialog>
 
-  <!-- Sicherheitsabfrage (iOS-Alert) -->
+  <!-- Sicherheitsabfrage (Alert im Stil von iOS 26) -->
   <dialog class="dialog alert" id="confirm-dialog">
     <form method="dialog">
       <div class="alert-body">

@@ -42,19 +42,22 @@
           <%- icon("route") %><span class="btn-label">Touren</span>
         </button>
         <div class="dropdown" id="filter-dropdown">
-          <button type="button" class="tool-btn" id="btn-filter" aria-haspopup="true" aria-expanded="false" title="Kategorien ein- und ausblenden">
+          <button type="button" class="tool-btn" id="btn-filter" aria-haspopup="true" aria-controls="filter-panel" aria-expanded="false" title="Kategorien ein- und ausblenden">
             <%- icon("list-filter") %><span class="btn-label">Filter</span><span class="filter-dot" id="filter-dot" hidden></span>
           </button>
-          <div class="dropdown-panel filter-panel glass-panel" id="filter-panel" hidden>
-            <div class="sheet-grabber" aria-hidden="true"></div>
-            <div class="dropdown-header">
-              <strong>Kategorien</strong>
-              <span class="dropdown-links">
-                <button type="button" class="text-btn" id="filter-all">Alle</button>
-                <button type="button" class="text-btn" id="filter-none">Keine</button>
-              </span>
+          <div class="dropdown-panel filter-panel" id="filter-panel" data-sheet tabindex="-1" aria-label="Kategorien filtern" hidden>
+            <div class="sheet-surface glass-panel">
+              <div class="sheet-grabber" data-sheet-handle aria-hidden="true"></div>
+              <div class="dropdown-header" data-sheet-handle>
+                <strong>Kategorien</strong>
+                <span class="dropdown-links">
+                  <button type="button" class="text-btn" id="filter-all">Alle</button>
+                  <button type="button" class="text-btn" id="filter-none">Keine</button>
+                  <button type="button" class="close-btn sheet-only" id="filter-close" data-sheet-close aria-label="Filter schließen"><%- icon("x") %></button>
+                </span>
+              </div>
+              <ul class="filter-list" id="filter-list"></ul>
             </div>
-            <ul class="filter-list" id="filter-list"></ul>
           </div>
         </div>
       </div>
@@ -97,28 +100,34 @@
       <div class="route-info" id="route-info" aria-live="polite"></div>
     </section>
 
-    <aside class="side-panel side-right glass-panel" id="tour-panel" aria-label="Touren" hidden>
-      <div class="sheet-grabber" aria-hidden="true"></div>
-      <div class="panel-header">
-        <h2>Touren</h2>
-        <button type="button" class="close-btn" id="tour-close" aria-label="Touren schließen"><%- icon("x") %></button>
+    <%# Liste, Touren und Filter sind auf dem Smartphone Sheets, die aus der Tab-Leiste wachsen.
+        Außen (data-sheet): Position, Schatten, Ziehen. Innen (.sheet-surface): Glas und Animation. %>
+    <aside class="side-panel side-right" id="tour-panel" data-sheet tabindex="-1" aria-label="Touren" hidden>
+      <div class="sheet-surface glass-panel">
+        <div class="sheet-grabber" data-sheet-handle aria-hidden="true"></div>
+        <div class="panel-header" data-sheet-handle>
+          <h2>Touren</h2>
+          <button type="button" class="close-btn" id="tour-close" data-sheet-close aria-label="Touren schließen"><%- icon("x") %></button>
+        </div>
+        <div class="tour-body" id="tour-body"></div>
       </div>
-      <div class="tour-body" id="tour-body"></div>
     </aside>
 
-    <aside class="side-panel side-left glass-panel" id="list-panel" aria-label="Liste der Orte" hidden>
-      <div class="sheet-grabber" aria-hidden="true"></div>
-      <div class="panel-header">
-        <h2>Orte</h2>
-        <button type="button" class="close-btn" id="list-close" aria-label="Liste schließen"><%- icon("x") %></button>
+    <aside class="side-panel side-left" id="list-panel" data-sheet tabindex="-1" aria-label="Liste der Orte" hidden>
+      <div class="sheet-surface glass-panel">
+        <div class="sheet-grabber" data-sheet-handle aria-hidden="true"></div>
+        <div class="panel-header" data-sheet-handle>
+          <h2>Orte</h2>
+          <button type="button" class="close-btn" id="list-close" data-sheet-close aria-label="Liste schließen"><%- icon("x") %></button>
+        </div>
+        <div class="list-chip" id="list-query" hidden>
+          <%- icon("search") %>
+          <span class="list-chip-text">„<span id="list-query-text"></span>“</span>
+          <button type="button" class="list-chip-clear" id="list-query-clear" aria-label="Suche aufheben"><%- icon("x") %></button>
+        </div>
+        <p class="list-summary" id="list-summary"></p>
+        <ul class="poi-list" id="poi-list"></ul>
       </div>
-      <div class="list-chip" id="list-query" hidden>
-        <%- icon("search") %>
-        <span class="list-chip-text">„<span id="list-query-text"></span>“</span>
-        <button type="button" class="list-chip-clear" id="list-query-clear" aria-label="Suche aufheben"><%- icon("x") %></button>
-      </div>
-      <p class="list-summary" id="list-summary"></p>
-      <ul class="poi-list" id="poi-list"></ul>
     </aside>
 
     <div class="map-hint glass" id="pick-hint" hidden>
@@ -211,6 +220,7 @@
   <script src="/js/routing.js?v=<%= version %>"></script>
   <script src="/js/tours.js?v=<%= version %>"></script>
   <script src="/js/list.js?v=<%= version %>"></script>
+  <script src="/js/sheets.js?v=<%= version %>"></script>
   <script src="/js/main.js?v=<%= version %>"></script>
 </body>
 </html>

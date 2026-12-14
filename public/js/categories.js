@@ -117,7 +117,10 @@
     const button = document.getElementById("btn-filter");
     const panel = document.getElementById("filter-panel");
 
+    const isMobile = () => window.matchMedia("(max-width: 640px)").matches;
     const setOpen = (open) => {
+      if (open === !panel.hidden) return;
+      if (open) App.emit("panel:opening", "filter");
       panel.hidden = !open;
       button.setAttribute("aria-expanded", String(open));
     };
@@ -125,6 +128,11 @@
     button.addEventListener("click", (e) => {
       e.stopPropagation();
       setOpen(panel.hidden);
+    });
+    document.getElementById("filter-close").addEventListener("click", () => setOpen(false));
+    // Auf dem Smartphone ist immer nur ein Sheet offen.
+    App.on("panel:opening", (name) => {
+      if (name !== "filter" && isMobile()) setOpen(false);
     });
     document.addEventListener("click", (e) => {
       if (!panel.hidden && !e.target.closest("#filter-dropdown")) setOpen(false);

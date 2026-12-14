@@ -386,20 +386,21 @@ body.picking #map, body.picking .leaflet-interactive { cursor: crosshair; }
   right: -4px;
   z-index: 10;
   width: 330px;
-  max-height: min(70vh, 560px);
   display: flex;
   flex-direction: column;
-  padding: 8px;
   border-radius: var(--r-panel);
-  transform-origin: top right;
-  transition:
-    opacity 200ms var(--ease-out),
-    transform 200ms var(--ease-out),
-    display 200ms var(--ease-out) allow-discrete;
+  transition: display 200ms allow-discrete;
 }
-.dropdown-panel[hidden] { display: none; opacity: 0; transform: scale(0.94); transition-duration: 140ms; pointer-events: none; }
+.dropdown-panel[hidden] { display: none; transition-duration: 140ms; pointer-events: none; }
+.dropdown-panel > .sheet-surface {
+  max-height: min(70vh, 560px);
+  padding: 8px;
+  transform-origin: top right;
+  transition: opacity 200ms var(--ease-out), transform 200ms var(--ease-out);
+}
+.dropdown-panel[hidden] > .sheet-surface { opacity: 0; transform: scale(0.94); transition-duration: 140ms; }
 @starting-style {
-  .dropdown-panel:not([hidden]) { opacity: 0; transform: scale(0.94); }
+  .dropdown-panel:not([hidden]) > .sheet-surface { opacity: 0; transform: scale(0.94); }
 }
 .dropdown-header {
   display: flex;
@@ -408,7 +409,7 @@ body.picking #map, body.picking .leaflet-interactive { cursor: crosshair; }
   padding: 10px 12px 8px 14px;
 }
 .dropdown-header strong { font-size: 17px; font-weight: 650; letter-spacing: -0.022em; }
-.dropdown-links { display: flex; gap: 14px; }
+.dropdown-links { display: flex; align-items: center; gap: 14px; }
 .filter-list { list-style: none; margin: 0; padding: 0; overflow-y: auto; overscroll-behavior: contain; }
 .filter-item {
   position: relative;
@@ -985,6 +986,20 @@ body.tour-editing .poi-marker:not(.poi-marker-temp) { cursor: copy; opacity: 1; 
 .map-hint .text-btn { font-weight: 600; white-space: nowrap; }
 
 /* ---------- Seitenleisten (Liste, Touren) ---------- */
+/* Aufbau von Liste, Touren und Filter: Die Hülle (data-sheet) bestimmt Position und
+   Sichtbarkeit, die Innenfläche (.sheet-surface) trägt Glas, Inhalt und die Animation.
+   Getrennt, weil das Glas (backdrop-filter) und seine Deckkraft am selben Element hängen
+   müssen und weil die Hülle auf dem Smartphone beim Ziehen verschoben wird. */
+.sheet-surface {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  border-radius: inherit;
+  overflow: hidden;
+}
+[data-sheet]:focus-visible { outline: none; }
+.sheet-only { display: none; }
 .side-panel {
   position: absolute;
   top: var(--panel-top);
@@ -994,15 +1009,13 @@ body.tour-editing .poi-marker:not(.poi-marker-temp) { cursor: copy; opacity: 1; 
   display: flex;
   flex-direction: column;
   border-radius: var(--r-panel);
-  overflow: hidden;
-  transition:
-    opacity 260ms var(--ease-out),
-    transform 260ms var(--ease-out),
-    display 260ms var(--ease-out) allow-discrete;
+  transition: display 260ms allow-discrete;
 }
-.side-panel[hidden] { display: none; opacity: 0; transform: translateX(var(--panel-shift)); transition-duration: 160ms; pointer-events: none; }
+.side-panel[hidden] { display: none; transition-duration: 160ms; pointer-events: none; }
+.side-panel > .sheet-surface { transition: opacity 260ms var(--ease-out), transform 260ms var(--ease-out); }
+.side-panel[hidden] > .sheet-surface { opacity: 0; transform: translateX(var(--panel-shift)); transition-duration: 160ms; }
 @starting-style {
-  .side-panel:not([hidden]) { opacity: 0; transform: translateX(var(--panel-shift)); }
+  .side-panel:not([hidden]) > .sheet-surface { opacity: 0; transform: translateX(var(--panel-shift)); }
 }
 .side-left { left: calc(var(--gap) + var(--safe-l)); --panel-shift: -16px; }
 .side-right { right: calc(var(--gap) + var(--safe-r)); --panel-shift: 16px; }
@@ -1564,6 +1577,14 @@ textarea.row-input { display: block; padding: 14px 20px; line-height: 1.4; resiz
     --bar: 48px;
     --tabbar: 62px;
     --chrome-bottom: calc(var(--safe-b) + var(--gap) * 2 + var(--tabbar));
+    /* Sheets: Dauer für Öffnen und Schließen, Mitwandern des Inhalts und der Zuschnitt,
+       der genau der Kapsel der Tab-Leiste entspricht (10 px eingerückt, rechts daneben
+       10 px Abstand und der runde Plus-Knopf). */
+    --sheet-rise: 440ms;
+    --sheet-fall: 300ms;
+    --sheet-drift: 20px;
+    --sheet-height: min(64dvh, 600px);
+    --bar-clip: inset(calc(100% - var(--tabbar) - var(--sheet-drift)) calc(var(--tabbar) + 20px) var(--sheet-drift) 10px round calc(var(--tabbar) / 2));
   }
   body { font-size: 16px; }
 
@@ -1587,7 +1608,11 @@ textarea.row-input { display: block; padding: 14px 20px; line-height: 1.4; resiz
     grid-template-columns: repeat(3, 1fr);
     height: var(--tabbar);
     padding: 4px;
+    box-shadow: none;
   }
+  /* Glas und Schatten der Leiste liegen zusammen in ::before: So blendet beides gemeinsam
+     aus, ohne die Deckkraft der Leiste selbst zu ändern – in ihr liegt das Filter-Sheet. */
+  .toolbar::before { box-shadow: var(--glass-edge), var(--shadow-md); transition: opacity 200ms ease 90ms; }
   .dropdown { display: contents; }
   .tool-btn {
     flex-direction: column;
@@ -1598,29 +1623,46 @@ textarea.row-input { display: block; padding: 14px 20px; line-height: 1.4; resiz
     font-size: 10px;
     font-weight: 650;
     letter-spacing: 0.01em;
+    transition:
+      background-color 160ms ease, color 160ms ease, transform 160ms var(--ease-out),
+      opacity 170ms ease 130ms, visibility 0s;
   }
   .tool-btn .i { width: 24px; height: 24px; }
   .tool-btn .btn-label { position: static; width: auto; height: auto; overflow: visible; clip: auto; }
   .filter-dot { top: 7px; left: calc(50% + 7px); }
-  .btn-new { width: var(--tabbar); height: var(--tabbar); padding: 0; justify-content: center; flex-shrink: 0; }
+  .btn-new {
+    width: var(--tabbar);
+    height: var(--tabbar);
+    padding: 0;
+    justify-content: center;
+    flex-shrink: 0;
+    transition:
+      background-color 160ms ease, transform 160ms var(--ease-out),
+      opacity 170ms ease 130ms, visibility 0s;
+  }
   .btn-new .i { width: 28px; height: 28px; }
 
-  /* Filter öffnet sich über der Tab-Leiste */
-  .dropdown-panel {
-    position: fixed;
-    top: auto;
-    left: calc(var(--gap) + var(--safe-l));
-    right: calc(var(--gap) + var(--safe-r));
-    bottom: calc(var(--chrome-bottom) + 2px);
-    width: auto;
-    max-height: calc(100dvh - var(--chrome-bottom) - var(--safe-t) - 80px);
-    border-radius: 38px;
-    transform-origin: bottom center;
+  /* Solange ein Sheet offen ist, macht die Tab-Leiste Platz: Sie blendet schnell aus
+     (das Sheet übernimmt ihre Fläche) und kommt beim Schließen leicht verzögert zurück,
+     wenn das Sheet schon fast wieder auf Leistenhöhe ist. Bedienbar ist sie sofort. */
+  body.sheet-open .nav-actions,
+  body.sheet-open .toolbar { pointer-events: none; }
+  body.sheet-open .toolbar::before { opacity: 0; transition: opacity 140ms ease-out; }
+  body.sheet-open .tool-btn {
+    opacity: 0;
+    visibility: hidden;
+    transition:
+      background-color 160ms ease, color 160ms ease, transform 160ms var(--ease-out),
+      opacity 110ms ease-out, visibility 0s 110ms;
   }
-  .dropdown-panel[hidden] { transform: translateY(12px) scale(0.97); }
-  @starting-style {
-    .dropdown-panel:not([hidden]) { transform: translateY(12px) scale(0.97); }
+  body.sheet-open .btn-new {
+    opacity: 0;
+    visibility: hidden;
+    transition:
+      background-color 160ms ease, transform 160ms var(--ease-out),
+      opacity 110ms ease-out, visibility 0s 110ms;
   }
+  body.sheet-open #filter-panel:not([hidden]) { pointer-events: auto; }
 
   .search-results { width: calc(100vw - var(--gap) * 2 - var(--safe-l) - var(--safe-r)); left: auto; right: 0; transform-origin: top right; }
 
@@ -1633,28 +1675,88 @@ textarea.row-input { display: block; padding: 14px 20px; line-height: 1.4; resiz
 
   .map-hint { top: var(--panel-top); font-size: 13px; }
 
-  /* Liste und Touren als Sheets über der Tab-Leiste */
-  .side-panel,
-  .side-left,
-  .side-right {
+  /* ---------- Sheets: Liste, Touren und Filter wachsen aus der Tab-Leiste ----------
+     Geschlossen ist die Innenfläche auf die Kapsel der Tab-Leiste zugeschnitten (clip-path)
+     und liegt genau über ihr. Beim Öffnen weitet sich der Zuschnitt zur vollen Fläche:
+     Die Leiste wird zum Sheet. Beim Schließen läuft dieselbe Bewegung kürzer zurück.
+     Der Inhalt wird von der Fläche mitgetragen und nicht einzeln animiert. */
+  [data-sheet] {
     top: auto;
     left: calc(var(--gap) + var(--safe-l));
     right: calc(var(--gap) + var(--safe-r));
-    bottom: calc(var(--chrome-bottom) + 2px);
+    bottom: calc(var(--safe-b) + var(--gap));
     width: auto;
-    height: min(58dvh, 560px);
     border-radius: 38px;
     --panel-shift: 0px;
-    transition-duration: 420ms;
-    transition-timing-function: var(--ease-drawer);
+    transition: display var(--sheet-rise) allow-discrete;
   }
-  .side-panel[hidden] { transform: translateY(calc(100% + var(--chrome-bottom))); opacity: 1; transition-duration: 260ms; }
+  [data-sheet][hidden] { transition-duration: var(--sheet-fall); }
+  .side-panel { height: var(--sheet-height); }
+  .dropdown-panel { position: fixed; }
+  .dropdown-panel > .sheet-surface { max-height: var(--sheet-height); padding: 0 8px 8px; }
+
+  /* Der Schatten liegt außen an der Hülle: Der Zuschnitt der Innenfläche würde ihn abschneiden. */
+  [data-sheet]::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    box-shadow: var(--shadow-lg);
+    pointer-events: none;
+    transition: opacity 240ms ease 160ms;
+  }
+  [data-sheet][hidden]::after { opacity: 0; transition: opacity 100ms ease; }
   @starting-style {
-    .side-panel:not([hidden]) { transform: translateY(calc(100% + var(--chrome-bottom))); opacity: 1; }
+    [data-sheet]:not([hidden])::after { opacity: 0; }
   }
-  .sheet-grabber { display: block; width: 36px; height: 5px; margin: 7px auto -4px; border-radius: 3px; background: rgba(60, 60, 67, 0.25); flex-shrink: 0; }
+
+  [data-sheet] > .sheet-surface {
+    box-shadow: var(--glass-edge);
+    clip-path: inset(0 0 0 0 round 38px);
+    transition:
+      clip-path var(--sheet-rise) var(--ease-drawer),
+      transform var(--sheet-rise) var(--ease-drawer),
+      opacity 130ms ease-out;
+  }
+  [data-sheet][hidden] > .sheet-surface {
+    clip-path: var(--bar-clip);
+    transform: translateY(var(--sheet-drift));
+    opacity: 0;
+    transition:
+      clip-path var(--sheet-fall) var(--ease-drawer),
+      transform var(--sheet-fall) var(--ease-drawer),
+      opacity 150ms ease 120ms;
+  }
+  @starting-style {
+    [data-sheet]:not([hidden]) > .sheet-surface {
+      clip-path: var(--bar-clip);
+      transform: translateY(var(--sheet-drift));
+      opacity: 0;
+    }
+  }
+
+  /* Griff und Kopfzeile: hier lässt sich das Sheet nach unten wegziehen (sheets.js) */
+  [data-sheet-handle] {
+    touch-action: none;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+  .sheet-grabber {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    height: 22px;
+    margin-bottom: -12px;
+    cursor: grab;
+  }
+  .sheet-grabber::before { content: ""; width: 36px; height: 5px; border-radius: 3px; background: rgba(60, 60, 67, 0.25); }
+  .sheet-only { display: grid; }
   .panel-header { padding-top: 12px; }
   .panel-header h2 { font-size: 24px; }
+  .dropdown-header { padding: 12px 6px 8px 14px; }
+  .dropdown-header strong { font-size: 20px; font-weight: 700; letter-spacing: -0.026em; }
 
   .route-panel { bottom: calc(var(--chrome-bottom) + 2px); width: calc(100% - var(--gap) * 2); border-radius: 38px; }
 
@@ -1716,25 +1818,30 @@ textarea.row-input { display: block; padding: 14px 20px; line-height: 1.4; resiz
     box-shadow: 0 0 0 1.5px rgba(0, 0, 0, 0.55), var(--shadow-md);
   }
 }
+@media (prefers-contrast: more) and (max-width: 640px) {
+  /* Der Zuschnitt der Sheets schneidet eine äußere Kante ab: Kante nach innen legen */
+  [data-sheet] > .sheet-surface { box-shadow: inset 0 0 0 1.5px rgba(0, 0, 0, 0.55); }
+}
 
 /* Reduzierte Bewegung: weniger und sanfter, nicht null.
    Bewegungen fallen weg, Ein- und Ausblenden per Deckkraft bleibt. */
 @media (prefers-reduced-motion: reduce) {
   .toast,
   .dialog,
-  .side-panel,
+  .sheet-surface,
   .route-panel,
-  .dropdown-panel,
   .style-panel,
   .leaflet-popup-content-wrapper,
   .leaflet-popup-tip-container { transform: none !important; }
   .map-hint { transform: none !important; }
-  .dialog:not([open]),
-  .side-panel[hidden] { opacity: 0; }
+  .dialog:not([open]) { opacity: 0; }
   @starting-style {
-    .dialog[open],
-    .side-panel:not([hidden]) { opacity: 0; }
+    .dialog[open] { opacity: 0; }
   }
+  /* Sheets wachsen nicht aus der Leiste, sie blenden nur ein und aus */
+  .sheet-surface { clip-path: none !important; }
+  [data-sheet] > .sheet-surface,
+  [data-sheet][hidden] > .sheet-surface { transition: opacity 180ms ease; }
   .mode-tabs::before,
   .switch::before,
   .map-controls,

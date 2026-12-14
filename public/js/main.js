@@ -7,6 +7,7 @@
   App.list.init();
   App.routing.init();
   App.tours.init();
+  App.sheets.init();
 
   async function loadData() {
     try {

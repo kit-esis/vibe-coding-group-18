@@ -10,7 +10,7 @@
   // Google und Apple liefern eigene Karten und brauchen einen Schlüssel (siehe config.js).
   const STYLES = [
     { id: "modern", name: "Modern", url: OSM_TILES, options: { maxZoom: 19, attribution: OSM } },
-    googleMapsKey && { id: "google", name: "Google", createLayer: createGoogleLayer },
+    googleMapsKey && { id: "google", name: "Satellit", createLayer: createGoogleLayer },
     mapkitToken && { id: "apple", name: "Apple", createLayer: createAppleLayer },
   ].filter(Boolean);
   const STORAGE_KEY = "stadtapp.mapStyle";
@@ -687,7 +687,8 @@
     return scripts[src];
   }
 
-  // Google: offizielle Maps JavaScript API, in Leaflet eingebunden über GoogleMutant.
+  // Google-Satellit: offizielle Maps JavaScript API (Luftbild mit Straßennamen, "hybrid"),
+  // in Leaflet eingebunden über GoogleMutant.
   // (Google-Kacheln direkt per URL zu laden, verbieten die Nutzungsbedingungen.)
   let googleReady = null;
   function createGoogleLayer() {
@@ -705,7 +706,7 @@
           throw err;
         });
     }
-    return googleReady.then(() => L.gridLayer.googleMutant({ type: "roadmap", maxZoom: 21, styles: [] }));
+    return googleReady.then(() => L.gridLayer.googleMutant({ type: "hybrid", maxZoom: 21 }));
   }
 
   // Apple: MapKit JS. Eine Apple-Karte liegt unsichtbar für die Maus hinter Leaflets
@@ -812,9 +813,11 @@
   }
 
   // Google und Apple haben keine frei abrufbaren Kacheln: Dort zeigt die Vorschau eine gezeichnete
-  // Karte des Karlsruher Fächers (Schloss, Strahlenstraßen, Hardtwald) in den Farben des Anbieters.
+  // Karte des Karlsruher Fächers (Schloss, Strahlenstraßen, Hardtwald) in den Farben des Stils
+  // (Google: Satellitenbild, Apple: Karte).
   const THUMB_COLORS = {
-    google: { land: "#f8f9fa", park: "#c9ebd2", garden: "#b4e2c0", water: "#a8d8ff", road: "#ffffff", casing: "#dfe2e6", major: "#fde69a", majorCasing: "#f3cf63", building: "#e9eaee", castle: "#d7dade" },
+    // Google-Satellit: Luftbild-Töne
+    google: { land: "#8e8a7c", park: "#4d6338", garden: "#5f7a44", water: "#35566a", road: "#d8d4ca", casing: "#6f6b60", major: "#f1d27a", majorCasing: "#6f6b60", building: "#b3ada0", castle: "#c9c2b2" },
     apple: { land: "#f7f4ee", park: "#d3eabd", garden: "#c3e2a8", water: "#9fd3f6", road: "#ffffff", casing: "#e6e0d4", major: "#ffd98c", majorCasing: "#f2c062", building: "#ece6da", castle: "#ddd4c4" },
   };
   function fanThumbSvg(c) {

@@ -106,7 +106,7 @@ button { touch-action: manipulation; }
 input, textarea, .leaflet-popup-content { -webkit-user-select: text; user-select: text; }
 html[data-map-style="modern"] { --map-land: #f4f2ee; }
 /* Landfarben von Google und Apple, damit Ränder (z. B. am iPhone) zur Karte passen. */
-html[data-map-style="google"] { --map-land: #f8f9fa; }
+html[data-map-style="google"] { --map-land: #6f6c60; }
 html[data-map-style="apple"] { --map-land: #f7f4ee; }
 body {
   height: 100dvh;

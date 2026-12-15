@@ -269,6 +269,13 @@
   }
 
   function registerBuiltinActions() {
+    // Street View: offizieller Google-Maps-Link, braucht keinen API-Key.
+    pois.registerAction({
+      id: "streetview",
+      label: `${App.icon("scan-eye")}<span>Street View</span>`,
+      order: 20,
+      handler: (poi) => window.open(App.streetViewUrl(poi.lat, poi.lng), "_blank", "noopener"),
+    });
     pois.registerAction({
       id: "edit",
       label: `${App.icon("pencil")}<span>Bearbeiten</span>`,

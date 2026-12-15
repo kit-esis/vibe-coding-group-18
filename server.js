@@ -43,6 +43,11 @@ app.use(
 app.get("/vendor/leaflet-rotate/LICENSE", (req, res) => {
   res.type("text/plain").sendFile(path.join(__dirname, "node_modules", "leaflet-rotate", "LICENSE"));
 });
+// Google-Karten in Leaflet (Kartenstil "Google", nur mit API-Key).
+app.use(
+  "/vendor/googlemutant",
+  express.static(path.join(__dirname, "node_modules", "leaflet.gridlayer.googlemutant", "dist"))
+);
 // Schrift Inter als Ersatz für Geräte ohne Apples Systemschrift (SF Pro).
 app.use(
   "/vendor/inter",
@@ -84,7 +89,12 @@ app.get("/", (req, res) => {
   res.render("index", {
     city: config.city,
     mapStyle: config.mapStyle,
-    clientConfig: safeJson({ city: config.city, mapStyle: config.mapStyle }),
+    clientConfig: safeJson({
+      city: config.city,
+      mapStyle: config.mapStyle,
+      googleMapsKey: config.googleMapsKey,
+      mapkitToken: config.mapkitToken,
+    }),
     iconSprite: icons.sprite,
     version: process.env.BUILD_VERSION || "dev",
   });

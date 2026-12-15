@@ -1,15 +1,20 @@
 // Aufgabe 1: Interaktive Leaflet-Karte mit OpenStreetMap-Daten.
+// Zusätzlich optional Google- und Apple-Karten, wenn ein Schlüssel hinterlegt ist.
 (function () {
   const OSM = '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>-Mitwirkende';
   const OSM_TILES = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
+  const { googleMapsKey, mapkitToken } = App.config;
 
-  // Kartenstile. Alle nutzen die frei verfügbaren OpenStreetMap-Kacheln (kein API-Key nötig);
-  // „Modern“ und „Hell“ zeichnen sie per CSS-Filter ruhiger (siehe .tiles-… in app.css).
+  // Kartenstile. Die ersten drei nutzen die frei verfügbaren OpenStreetMap-Kacheln (kein API-Key
+  // nötig); „Modern“ und „Hell“ zeichnen sie per CSS-Filter ruhiger (siehe .tiles-… in app.css).
+  // Google und Apple liefern eigene Karten und brauchen einen Schlüssel (siehe config.js).
   const STYLES = [
     { id: "modern", name: "Modern", url: OSM_TILES, options: { maxZoom: 19, attribution: OSM } },
     { id: "hell", name: "Hell", url: OSM_TILES, options: { maxZoom: 19, attribution: OSM } },
     { id: "osm", name: "Klassisch", url: OSM_TILES, options: { maxZoom: 19, attribution: OSM } },
-  ];
+    googleMapsKey && { id: "google", name: "Google", createLayer: createGoogleLayer },
+    mapkitToken && { id: "apple", name: "Apple", createLayer: createAppleLayer },
+  ].filter(Boolean);
   const STORAGE_KEY = "stadtapp.mapStyle";
   const LABEL_ZOOM = 16; // ab dieser Zoomstufe stehen die Namen neben den Markern
 
@@ -601,33 +606,201 @@
     return STYLES.find((s) => s.id === id) || STYLES[0];
   }
 
-  function setStyle(id) {
+  // Stile, deren Schlüssel abgelehnt wurde: zurück zum Standard und nicht erneut versuchen.
+  const failedStyles = new Set();
+  function failStyle(id, message) {
+    if (failedStyles.has(id)) return;
+    failedStyles.add(id);
+    App.toast(message, "error", 8000);
+    if (localStorage.getItem(STORAGE_KEY) === id) localStorage.removeItem(STORAGE_KEY);
+    if (styleId === id) setStyle(App.config.mapStyle);
+  }
+
+  let styleRequest = 0;
+  async function setStyle(id, { save = false } = {}) {
     const style = styleById(id);
     if (style.id === styleId) return;
+    if (failedStyles.has(style.id)) {
+      App.toast(`${style.name}-Karte ist gerade nicht verfügbar.`, "error", 5000);
+      return;
+    }
+    const request = ++styleRequest;
+    let layer;
+    try {
+      // updateWhenIdle: false lädt Kacheln auch auf dem Smartphone schon während der Bewegung
+      // (Leaflet wartet dort sonst, bis die Karte steht).
+      layer = style.createLayer
+        ? await style.createLayer()
+        : new BufferedTiles(style.url, {
+            ...style.options,
+            edgeBuffer: 1,
+            keepBuffer: 2,
+            updateWhenIdle: false,
+            updateWhenZooming: true,
+            updateInterval: 100,
+            className: `tiles-${style.id}`,
+          });
+    } catch (err) {
+      console.error(err);
+      if (request !== styleRequest) return;
+      App.toast(`${style.name}-Karte konnte nicht geladen werden.`, "error", 7000);
+      // Beim Start gibt es noch gar keine Karte: dann den Standardstil nehmen.
+      if (!tileLayer && style.id !== App.config.mapStyle) setStyle(App.config.mapStyle);
+      return;
+    }
+    if (request !== styleRequest) return; // inzwischen wurde ein anderer Stil gewählt
     const old = tileLayer;
-    // updateWhenIdle: false lädt Kacheln auch auf dem Smartphone schon während der Bewegung
-    // (Leaflet wartet dort sonst, bis die Karte steht).
-    tileLayer = new BufferedTiles(style.url, {
-      ...style.options,
-      edgeBuffer: 1,
-      keepBuffer: 2,
-      updateWhenIdle: false,
-      updateWhenZooming: true,
-      updateInterval: 100,
-      className: `tiles-${style.id}`,
-    }).addTo(App.map);
-    // Der alte Stil bleibt liegen, bis der neue geladen ist – kein leerer Moment beim Wechsel.
+    tileLayer = layer.addTo(App.map);
     if (old) {
+      // Der alte Stil bleibt liegen, bis der neue geladen ist – kein leerer Moment beim Wechsel.
+      // Ausnahme Apple: Die Apple-Karte liegt unter Leaflets Ebenen, alte Kacheln würden sie verdecken.
       const drop = () => old._map && old.remove();
-      tileLayer.once("load", () => setTimeout(drop, 250));
-      setTimeout(drop, 3000);
+      if (layer instanceof AppleLayer) drop();
+      else {
+        tileLayer.once("load", () => setTimeout(drop, 250));
+        setTimeout(drop, 3000);
+      }
     }
     styleId = style.id;
+    if (save) localStorage.setItem(STORAGE_KEY, style.id);
     App.map.getContainer().dataset.mapStyle = style.id;
     // Auch an <html>: Daran hängt die Hintergrundfarbe der Seite (Landfarbe des Stils).
     document.documentElement.dataset.mapStyle = style.id;
     renderStyleOptions();
   }
+
+  // Lädt ein externes Skript genau einmal.
+  const scripts = {};
+  function loadScript(src) {
+    if (!scripts[src]) {
+      scripts[src] = new Promise((resolve, reject) => {
+        const el = document.createElement("script");
+        el.src = src;
+        el.async = true;
+        el.crossOrigin = "anonymous";
+        el.onload = resolve;
+        el.onerror = () => {
+          delete scripts[src];
+          reject(new Error(`Skript nicht erreichbar: ${src}`));
+        };
+        document.head.appendChild(el);
+      });
+    }
+    return scripts[src];
+  }
+
+  // Google: offizielle Maps JavaScript API, in Leaflet eingebunden über GoogleMutant.
+  // (Google-Kacheln direkt per URL zu laden, verbieten die Nutzungsbedingungen.)
+  let googleReady = null;
+  function createGoogleLayer() {
+    if (!googleReady) {
+      googleReady = new Promise((resolve, reject) => {
+        window.__stadtappGoogleReady = resolve;
+        // Ungültiger oder gesperrter Key: Google ruft diese Funktion auf.
+        window.gm_authFailure = () => failStyle("google", "Google-Karte: API-Key ungültig oder nicht freigegeben.");
+        const params = new URLSearchParams({ key: googleMapsKey, v: "weekly", loading: "async", language: "de", region: "DE", callback: "__stadtappGoogleReady" });
+        loadScript(`https://maps.googleapis.com/maps/api/js?${params}`).catch(reject);
+      })
+        .then(() => loadScript("/vendor/googlemutant/Leaflet.GoogleMutant.js"))
+        .catch((err) => {
+          googleReady = null;
+          throw err;
+        });
+    }
+    return googleReady.then(() => L.gridLayer.googleMutant({ type: "roadmap", maxZoom: 21, styles: [] }));
+  }
+
+  // Apple: MapKit JS. Eine Apple-Karte liegt unsichtbar für die Maus hinter Leaflets
+  // Ebenen und folgt jeder Bewegung der Leaflet-Karte. Marker, Routen und Bedienung
+  // bleiben dadurch unverändert Leaflet.
+  let mapkitReady = null;
+  function createAppleLayer() {
+    if (!mapkitReady) {
+      mapkitReady = loadScript("https://cdn.apple-mapkit.com/mk/5.x.x/mapkit.js")
+        .then(() => {
+          mapkit.init({ authorizationCallback: (done) => done(mapkitToken), language: "de" });
+          mapkit.addEventListener("error", (e) => {
+            console.error("MapKit:", e.status);
+            failStyle("apple", "Apple-Karte: Token ungültig oder für diese Domain nicht freigegeben.");
+          });
+        })
+        .catch((err) => {
+          mapkitReady = null;
+          throw err;
+        });
+    }
+    return mapkitReady.then(() => new AppleLayer());
+  }
+
+  const AppleLayer = L.Layer.extend({
+    onAdd(map) {
+      this._el = L.DomUtil.create("div", "apple-map");
+      map.getContainer().prepend(this._el);
+      map.getContainer().classList.add("has-apple-map");
+      this._mk = new mapkit.Map(this._el, {
+        isRotationEnabled: true, // nur damit MapKit die Drehung von Leaflet übernehmen darf
+        isScrollEnabled: false,
+        isZoomEnabled: false,
+        showsCompass: mapkit.FeatureVisibility.Hidden,
+        showsScale: mapkit.FeatureVisibility.Hidden,
+        showsZoomControl: false,
+        showsMapTypeControl: false,
+        showsUserLocationControl: false,
+        showsPointsOfInterest: true,
+      });
+      this._sync();
+      // Größe erst nach dem Einfügen bekannt: im nächsten Frame noch einmal abgleichen.
+      requestAnimationFrame(() => this._sync());
+    },
+    onRemove(map) {
+      this._mk.destroy();
+      this._mk = null;
+      this._el.remove();
+      map.getContainer().classList.remove("has-apple-map");
+    },
+    getEvents() {
+      return {
+        move: this._sync,
+        zoom: this._sync,
+        viewreset: this._sync,
+        rotate: this._rotate,
+        resize: this._sync,
+        zoomanim: this._zoomAnim,
+      };
+    },
+    // Die Karte lässt sich drehen (leaflet-rotate): MapKit dreht seine Karte mit. Den Ausschnitt
+    // setzt MapKit nur ungedreht richtig – daher kurz auf Norden, Ausschnitt setzen, zurückdrehen
+    // (alles im selben Frame, ohne sichtbares Zwischenbild).
+    _rotate() {
+      this._sync();
+    },
+    // Ausschnitt um einen Mittelpunkt als MapKit-Rechteck (Web-Mercator, Einheitsquadrat 0..1).
+    _rect(center, zoom) {
+      const map = this._map;
+      const scale = map.options.crs.scale(zoom);
+      const half = map.getSize().divideBy(2);
+      const c = map.project(center, zoom);
+      const nw = c.subtract(half).divideBy(scale);
+      const se = c.add(half).divideBy(scale);
+      return new mapkit.MapRect(nw.x, nw.y, se.x - nw.x, se.y - nw.y);
+    },
+    _apply(rect, animated) {
+      const mk = this._mk;
+      if (!mk) return;
+      const bearing = App.bearing();
+      if (mk.rotation) mk.rotation = 0;
+      mk.setVisibleMapRectAnimated(rect, animated);
+      // Gleiche Richtung wie leaflet-rotate (im Uhrzeigersinn positiv).
+      if (bearing) mk.rotation = bearing;
+    },
+    _sync() {
+      this._apply(this._rect(this._map.getCenter(), this._map.getZoom()), false);
+    },
+    // Leaflet zoomt mit Tasten per CSS-Animation: Apple-Karte gleich zum Ziel mitzoomen lassen.
+    _zoomAnim(e) {
+      this._apply(this._rect(e.center, e.zoom), !App.bearing());
+    },
+  });
 
   // Vorschau: die Kachel, in der die Stadtmitte liegt.
   function previewUrl(style) {
@@ -640,12 +813,18 @@
     return style.url.replace("{z}", z).replace("{x}", x).replace("{y}", y);
   }
 
+  // Google und Apple haben keine frei abrufbaren Kacheln: dort ein gezeichnetes Vorschaubild.
+  function thumbHtml(style) {
+    if (!style.url) return `<span class="style-thumb style-thumb-${style.id}" aria-hidden="true"></span>`;
+    return `<span class="style-thumb"><img src="${previewUrl(style)}" alt="" loading="lazy" draggable="false"></span>`;
+  }
+
   function renderStyleOptions() {
     const el = document.getElementById("style-options");
     if (!el) return;
     el.innerHTML = STYLES.map(
       (s) => `<button type="button" class="style-option" role="radio" aria-checked="${s.id === styleId}" data-style="${s.id}">
-        <span class="style-thumb"><img src="${previewUrl(s)}" alt="" loading="lazy" draggable="false"></span>
+        ${thumbHtml(s)}
         <span class="style-name">${App.escapeHtml(s.name)}</span>
       </button>`
     ).join("");
@@ -672,8 +851,7 @@
     document.getElementById("style-options").addEventListener("click", (e) => {
       const btn = e.target.closest("[data-style]");
       if (!btn) return;
-      setStyle(btn.dataset.style);
-      localStorage.setItem(STORAGE_KEY, btn.dataset.style);
+      setStyle(btn.dataset.style, { save: true });
     });
     document.addEventListener("click", (e) => {
       if (!panel.hidden && !e.target.closest("#style-panel, #btn-map-style")) setPanel(false);
@@ -716,6 +894,12 @@
       btn.classList.remove("loading");
     }
   }
+
+  // Google Street View an dieser Stelle (Maps URLs, ohne API-Key). Gibt es dort kein
+  // Panorama, zeigt Google das nächstgelegene oder die Karte.
+  App.streetViewUrl = function (lat, lng) {
+    return `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${lat.toFixed(6)},${lng.toFixed(6)}`;
+  };
 
   // Blauer Punkt für den eigenen Standort (auch von der Routenplanung genutzt).
   App.showMyPosition = function (pos) {

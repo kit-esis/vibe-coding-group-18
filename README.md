@@ -32,6 +32,12 @@ Startdaten an (`lib/seed.js`). Sie lassen sich in der App bearbeiten oder lösch
   erst ab 12° Fingerdrehung mit, damit sie beim reinen Zoomen gerade bleibt –, am Computer mit
   Ziehen mit gedrückter rechter Maustaste oder mit Strg + linker Maustaste. Bis 7° vor Norden rastet sie beim Loslassen ein. Ist die
   Karte gedreht, erscheint ein Kompass; ein Tipp darauf richtet sie wieder nach Norden aus.
+- **Optionale Kartenstile „Google“ und „Apple“:** erscheinen nur, wenn ein Schlüssel gesetzt ist
+  (`GOOGLE_MAPS_API_KEY` bzw. `MAPKIT_TOKEN`, siehe Deployment). Google läuft über die offizielle
+  Maps JavaScript API mit dem Leaflet-Plugin GoogleMutant, Apple über MapKit JS. Marker, Routen
+  und Bedienung bleiben in beiden Fällen Leaflet.
+- **Street View:** Taste im Infofenster jedes Orts; öffnet Google Street View an der Stelle
+  (offizielle Google-Maps-URL, kein API-Key nötig).
 - **Adressen:** OpenStreetMap Nominatim · **Routen:** OSRM auf `routing.openstreetmap.de`
 - **Daten:** `data/db.json`; liegt im Container im Docker-Volume `/app/data` und übersteht Neustarts
 
@@ -110,3 +116,14 @@ Aufruf z. B. mit `/emil-design-eng` oder einfach „Überarbeite die Animationen
 
 Jeder Push auf `main` baut über die GitHub Action (`.github/workflows/deploy.yml`)
 ein Docker-Image und installiert es automatisch auf dem KIT-Server.
+
+Optionale Schlüssel als GitHub Secret hinterlegen (Settings → Secrets and variables → Actions);
+sie gelten ab dem nächsten Push:
+
+| Secret | Wofür | Woher |
+| --- | --- | --- |
+| `GOOGLE_MAPS_API_KEY` | Kartenstil „Google“ | Google Cloud Console: „Maps JavaScript API“ aktivieren (Abrechnung nötig), Key auf die Domain der App beschränken |
+| `MAPKIT_TOKEN` | Kartenstil „Apple“ | Apple Developer Account → Maps-Token für MapKit JS, auf die Domain der App beschränken |
+
+Beide Schlüssel landen im Browser und sind damit öffentlich – deshalb unbedingt die
+Domain-Beschränkung setzen. Lokal: `GOOGLE_MAPS_API_KEY=… MAPKIT_TOKEN=… npm start`.

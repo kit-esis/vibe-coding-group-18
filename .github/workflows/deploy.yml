@@ -50,13 +50,19 @@ jobs:
           cache-to: type=gha,mode=max
 
       - name: Prepare Portainer compose
+        env:
+          GOOGLE_MAPS_API_KEY: ${{ secrets.GOOGLE_MAPS_API_KEY }}
+          MAPKIT_TOKEN: ${{ secrets.MAPKIT_TOKEN }}
         run: |
           yq -i '
             .services.app.image = strenv(IMAGE) |
-            del(.services.app.build)
+            del(.services.app.build) |
+            .services.app.environment.GOOGLE_MAPS_API_KEY = strenv(GOOGLE_MAPS_API_KEY) |
+            .services.app.environment.MAPKIT_TOKEN = strenv(MAPKIT_TOKEN)
           ' docker-compose.yml
 
-          cat docker-compose.yml
+          # Schlüssel nicht ins Log schreiben
+          yq '.services.app.environment[] |= "***"' docker-compose.yml
 
       - name: Update Portainer stack
         env:

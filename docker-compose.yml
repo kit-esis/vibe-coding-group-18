@@ -3,6 +3,10 @@ services:
     build: .
     ports:
       - "${PORT:-3000}:3000"
+    environment:
+      # Optionale Kartenstile "Google" und "Apple" (leer = Stil wird nicht angeboten)
+      GOOGLE_MAPS_API_KEY: ${GOOGLE_MAPS_API_KEY:-}
+      MAPKIT_TOKEN: ${MAPKIT_TOKEN:-}
     volumes:
       - data:/app/data
 

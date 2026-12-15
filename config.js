@@ -19,4 +19,9 @@ module.exports = {
   // "osm" (Originalfarben). Alle drei nutzen die OpenStreetMap-Kacheln ohne API-Key;
   // Nutzer:innen können den Stil in der App umschalten.
   mapStyle: "modern",
+  // Zusätzliche Kartenstile "Google" und "Apple". Sie erscheinen nur, wenn der jeweilige
+  // Schlüssel gesetzt ist (z. B. als GitHub Secret). Beide landen im Browser, sind also
+  // öffentlich: In der Google Cloud bzw. bei Apple auf die eigene Domain beschränken.
+  googleMapsKey: process.env.GOOGLE_MAPS_API_KEY || "",
+  mapkitToken: process.env.MAPKIT_TOKEN || "",
 };

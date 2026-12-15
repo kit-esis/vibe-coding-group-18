@@ -22,11 +22,10 @@ Startdaten an (`lib/seed.js`). Sie lassen sich in der App bearbeiten oder lösch
 
 - **Server:** Node.js, Express, EJS (`server.js`, `lib/`)
 - **Browser:** HTML, CSS, JavaScript ohne Build-Schritt (`views/`, `public/`)
-- **Karte:** Leaflet (wird lokal aus `node_modules` ausgeliefert). Alle Kartenstile zeigen
-  die OpenStreetMap-Kacheln von `tile.openstreetmap.org` (kein API-Key nötig): „Modern“
-  (ruhigere Farben per CSS-Filter, Standard), „Hell“ (Graustufen) und „Klassisch“
-  (Originalfarben). Den Standard legt
-  `mapStyle` in `config.js` fest; in der App lässt er sich über die Ebenen-Taste umschalten.
+- **Karte:** Leaflet (wird lokal aus `node_modules` ausgeliefert). Standardstil „Modern“
+  zeigt die OpenStreetMap-Kacheln von `tile.openstreetmap.org` (kein API-Key nötig) mit
+  ruhigeren Farben per CSS-Filter. Den Standard legt `mapStyle` in `config.js` fest; in der
+  App lässt sich über die Ebenen-Taste auf Google oder Apple umschalten.
 - **Drehen:** Plugin [leaflet-rotate](https://github.com/Raruto/leaflet-rotate) (GPL-3.0,
   ebenfalls lokal aus `node_modules`). Auf dem Smartphone mit zwei Fingern – die Karte dreht
   erst ab 12° Fingerdrehung mit, damit sie beim reinen Zoomen gerade bleibt –, am Computer mit

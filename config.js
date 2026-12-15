@@ -15,9 +15,8 @@ module.exports = {
       [49.09, 8.55],
     ],
   },
-  // Standard-Kartenstil: "modern" (ruhigere Farben), "hell" (Graustufen) oder
-  // "osm" (Originalfarben). Alle drei nutzen die OpenStreetMap-Kacheln ohne API-Key;
-  // Nutzer:innen können den Stil in der App umschalten.
+  // Standard-Kartenstil: "modern" (OpenStreetMap-Kacheln ohne API-Key, ruhigere Farben).
+  // Nutzer:innen können in der App auf "google" oder "apple" umschalten, falls Schlüssel gesetzt sind.
   mapStyle: "modern",
   // Zusätzliche Kartenstile "Google" und "Apple". Sie erscheinen nur, wenn der jeweilige
   // Schlüssel gesetzt ist (z. B. als GitHub Secret). Beide landen im Browser, sind also

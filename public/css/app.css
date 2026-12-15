@@ -105,8 +105,9 @@ button { touch-action: manipulation; }
 }
 input, textarea, .leaflet-popup-content { -webkit-user-select: text; user-select: text; }
 html[data-map-style="modern"] { --map-land: #f4f2ee; }
-/* „Hell“: Der Graufilter der Kacheln landet je nach Browser zwischen #e8e8e8 und #efefef. */
-html[data-map-style="hell"] { --map-land: #ececec; }
+/* Landfarben von Google und Apple, damit Ränder (z. B. am iPhone) zur Karte passen. */
+html[data-map-style="google"] { --map-land: #f8f9fa; }
+html[data-map-style="apple"] { --map-land: #f7f4ee; }
 body {
   height: 100dvh;
   overflow: hidden;
@@ -267,11 +268,10 @@ html.bleed-open { overflow: visible; }
 .leaflet-container a { color: var(--blue); }
 /* Apple-Karte (MapKit JS) liegt hinter Leaflets Ebenen und folgt der Leaflet-Karte. */
 .apple-map { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
-/* Der klassische OSM-Stil ist sehr bunt: etwas ruhiger darstellen. Der Filter liegt auf
+/* Die OSM-Kacheln sind sehr bunt: etwas ruhiger darstellen. Der Filter liegt auf
    den einzelnen Kacheln (einmal beim Zeichnen), nicht auf der ganzen Ebene – sonst müsste
    er beim Zoomen in jedem Frame neu berechnet werden. */
 .tiles-modern .leaflet-tile { filter: saturate(0.6) brightness(1.05) contrast(0.92); }
-.tiles-hell .leaflet-tile { filter: grayscale(1) brightness(1.1) contrast(0.82); }
 /* Zoom per Taste/Doppelklick: kräftiges ease-out (Dauer bleibt Leaflets 250 ms) */
 .leaflet-zoom-anim .leaflet-zoom-animated { transition-timing-function: var(--ease-out); }
 body.picking #map, body.picking .leaflet-interactive { cursor: crosshair; }
@@ -1068,26 +1068,8 @@ body.tour-editing .poi-marker:not(.poi-marker-temp) { cursor: copy; opacity: 1; 
 }
 .style-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .style-option[data-style="modern"] .style-thumb img { filter: saturate(0.6) brightness(1.05) contrast(0.92); }
-.style-option[data-style="hell"] .style-thumb img { filter: grayscale(1) brightness(1.1) contrast(0.82); }
 /* Google und Apple: gezeichnete Vorschau (keine frei abrufbaren Kacheln) */
-.style-thumb-google,
-.style-thumb-apple { position: relative; }
-.style-thumb-google {
-  background:
-    linear-gradient(28deg, transparent 46%, #fff 46%, #fff 54%, transparent 54%),
-    linear-gradient(118deg, transparent 58%, #fde293 58%, #fde293 64%, transparent 64%),
-    radial-gradient(circle at 78% 22%, #a8dab5 0 18%, transparent 19%),
-    linear-gradient(160deg, #aadaff 0 22%, transparent 22%),
-    #f1f3f4;
-}
-.style-thumb-apple {
-  background:
-    linear-gradient(35deg, transparent 44%, #fff 44%, #fff 53%, transparent 53%),
-    linear-gradient(125deg, transparent 60%, #ffd78a 60%, #ffd78a 65%, transparent 65%),
-    radial-gradient(circle at 25% 75%, #c7e6b4 0 20%, transparent 21%),
-    linear-gradient(200deg, #9fd2f5 0 24%, transparent 24%),
-    #f5f3ee;
-}
+.style-thumb-drawn svg { display: block; width: 100%; height: 100%; }
 .style-option[aria-checked="true"] { color: var(--blue); font-weight: 650; }
 .style-option[aria-checked="true"] .style-thumb { box-shadow: 0 0 0 2px #fff, 0 0 0 4.5px var(--blue); }
 

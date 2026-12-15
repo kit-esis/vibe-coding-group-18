@@ -5,13 +5,11 @@
   const OSM_TILES = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
   const { googleMapsKey, mapkitToken } = App.config;
 
-  // Kartenstile. Die ersten drei nutzen die frei verfügbaren OpenStreetMap-Kacheln (kein API-Key
-  // nötig); „Modern“ und „Hell“ zeichnen sie per CSS-Filter ruhiger (siehe .tiles-… in app.css).
+  // Kartenstile. „Modern“ nutzt die frei verfügbaren OpenStreetMap-Kacheln (kein API-Key nötig)
+  // und zeichnet sie per CSS-Filter ruhiger (siehe .tiles-modern in app.css).
   // Google und Apple liefern eigene Karten und brauchen einen Schlüssel (siehe config.js).
   const STYLES = [
     { id: "modern", name: "Modern", url: OSM_TILES, options: { maxZoom: 19, attribution: OSM } },
-    { id: "hell", name: "Hell", url: OSM_TILES, options: { maxZoom: 19, attribution: OSM } },
-    { id: "osm", name: "Klassisch", url: OSM_TILES, options: { maxZoom: 19, attribution: OSM } },
     googleMapsKey && { id: "google", name: "Google", createLayer: createGoogleLayer },
     mapkitToken && { id: "apple", name: "Apple", createLayer: createAppleLayer },
   ].filter(Boolean);
@@ -813,11 +811,48 @@
     return style.url.replace("{z}", z).replace("{x}", x).replace("{y}", y);
   }
 
-  // Google und Apple haben keine frei abrufbaren Kacheln: dort ein gezeichnetes Vorschaubild.
+  // Google und Apple haben keine frei abrufbaren Kacheln: Dort zeigt die Vorschau eine gezeichnete
+  // Karte des Karlsruher Fächers (Schloss, Strahlenstraßen, Hardtwald) in den Farben des Anbieters.
+  const THUMB_COLORS = {
+    google: { land: "#f8f9fa", park: "#c9ebd2", garden: "#b4e2c0", water: "#a8d8ff", road: "#ffffff", casing: "#dfe2e6", major: "#fde69a", majorCasing: "#f3cf63", building: "#e9eaee", castle: "#d7dade" },
+    apple: { land: "#f7f4ee", park: "#d3eabd", garden: "#c3e2a8", water: "#9fd3f6", road: "#ffffff", casing: "#e6e0d4", major: "#ffd98c", majorCasing: "#f2c062", building: "#ece6da", castle: "#ddd4c4" },
+  };
+  function fanThumbSvg(c) {
+    const cx = 50, cy = 30; // Schloss
+    const ray = (deg, from, to) => {
+      const r = (deg * Math.PI) / 180;
+      return `M${(cx + Math.cos(r) * from).toFixed(1)} ${(cy + Math.sin(r) * from).toFixed(1)}L${(cx + Math.cos(r) * to).toFixed(1)} ${(cy + Math.sin(r) * to).toFixed(1)}`;
+    };
+    const south = [18, 38, 58, 78, 90, 102, 122, 142, 162].map((d) => ray(d, 21, 140)).join("");
+    const north = [-150, -120, -90, -60, -30].map((d) => ray(d, 15, 60)).join("");
+    const blocks = [
+      [6, 40, 12, 8], [84, 40, 11, 8], [10, 62, 13, 8], [28, 63, 10, 9], [62, 62, 11, 9], [78, 61, 14, 8],
+      [24, 74, 12, 7], [44, 70, 12, 8], [64, 77, 13, 6], [84, 74, 12, 8], [36, 86, 12, 6], [58, 88, 12, 6],
+    ].map(([x, y, w, h]) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="1.5"/>`).join("");
+    return `<svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <rect width="100" height="100" fill="${c.land}"/>
+      <path d="M-5 -5H105V${cy}H-5Z" fill="${c.park}"/>
+      <g fill="${c.building}">${blocks}</g>
+      <circle cx="${cx}" cy="${cy}" r="16" fill="${c.garden}"/>
+      <ellipse cx="14" cy="92" rx="11" ry="6" fill="${c.water}"/>
+      <path d="${north}" stroke="${c.road}" stroke-width="0.9" stroke-opacity="0.8" fill="none"/>
+      <g fill="none" stroke-linecap="round">
+        <path d="${south}" stroke="${c.casing}" stroke-width="2.8"/>
+        <path d="M${cx - 21} ${cy}A21 21 0 0 0 ${cx + 21} ${cy}M-5 58H105" stroke="${c.casing}" stroke-width="3.8"/>
+        <path d="${south}" stroke="${c.road}" stroke-width="1.6"/>
+        <path d="M${cx - 21} ${cy}A21 21 0 0 0 ${cx + 21} ${cy}M-5 58H105" stroke="${c.road}" stroke-width="2.6"/>
+        <path d="M-5 90C30 84 60 80 105 70" stroke="${c.majorCasing}" stroke-width="5"/>
+        <path d="M-5 90C30 84 60 80 105 70" stroke="${c.major}" stroke-width="3.4"/>
+      </g>
+      <path d="M${cx - 9} ${cy - 3}h18v4h-5v4h-8v-4h-5z" fill="${c.castle}"/>
+    </svg>`;
+  }
+
   function thumbHtml(style) {
-    if (!style.url) return `<span class="style-thumb style-thumb-${style.id}" aria-hidden="true"></span>`;
+    if (!style.url) return `<span class="style-thumb style-thumb-drawn">${fanThumbSvg(THUMB_COLORS[style.id])}</span>`;
     return `<span class="style-thumb"><img src="${previewUrl(style)}" alt="" loading="lazy" draggable="false"></span>`;
   }
+
 
   function renderStyleOptions() {
     const el = document.getElementById("style-options");
